@@ -7,8 +7,9 @@
 #
 # Secrets are never committed. Values that must hold a real secret stay empty
 # here and are injected at runtime by jcode's own env overrides
-# (JCODE_NTFY_TOPIC, JCODE_BING_API_KEY, ...). There is no tool-call audit
-# trail any more: the post_tool hook and ~/.jcode/audit.log are both gone.
+# (JCODE_NTFY_TOPIC, JCODE_BING_API_KEY, ...). This repo configures no hooks,
+# so there is no tool-call audit trail: hooks are live in v1.8.0, this config
+# does not use them.
 
 [keybindings]
 scroll_up = "ctrl+shift+k"
@@ -66,7 +67,6 @@ pin_todos = true
 idle_animation = false
 prompt_entry_animation = true
 disabled_animations = []
-diff_line_wrap = true
 performance = ""
 animation_fps = 60
 redraw_fps = 60
@@ -79,7 +79,6 @@ keybinding_hints = true
 theme = ""
 active_sessions_manager = false
 external_sessions = true
-overscroll_status = "overscroll"
 
 [display.native_scrollbars]
 chat = true
@@ -92,6 +91,15 @@ check_updates = true
 memory = true
 swarm = true
 mermaid = true
+# Automatic continuation. While the session's todo list holds an open todo,
+# jcode ends the turn by starting the next one itself, with "Keep working on
+# them." as the only prompt (jcode-tui/src/tui/app/input.rs:1487-1525,
+# jcode-todo-policy/src/lib.rs:763-777). It is a pump, and it is what makes an
+# unclosed todo expensive: the prompt tiers teach the closing states (the
+# requirement is completed with its evidence, cancelled with a reason, paused
+# while a task runs, paused for the user's authorization, or closed through the
+# goal's cannot_complete), so a requirement that cannot be evidenced ends as a
+# report rather than as another search. `/poke off` is the user's switch.
 auto_poke = true
 message_timestamps = true
 persist_memory_injections = false
@@ -135,22 +143,31 @@ retry_backoff_cap_secs = 30
 [providers]
 
 [agents]
-# headless: ambient cycles and swarm workers must not spawn a kitty window.
-swarm_spawn_mode = "headless"
-swarm_strip_layout = "vertical"
+# inline is the v1.8.0 default spawn mode. A worker is an in-process,
+# headless agent that never spawns its own terminal window, and inline adds
+# a live gallery of each worker's streaming output in the coordinator's
+# terminal. inline is also what makes the keybindings.swarm_panel_focus
+# binding (alt+n) work: that binding is active only in inline mode.
+swarm_spawn_mode = "inline"
+# The optional text-extraction sidecar. Recall does not depend on it:
+# recall goes through the Jev decision providers, not the sidecar.
 memory_sidecar_enabled = true
-memory_rerank_cadence = 3
-memory_rerank_votes = 2
-memory_rerank_min_agree = 2
-memory_embedding_backend = "local"
+# Jev recall. "auto" tries the providers in order (jcode subscription, then
+# OpenRouter, TypeSafe, AI/ML API) with no fallback after a failure; the
+# threshold is finite in 0.8..=1.0.
+memory_jev_provider = "auto"
+memory_jev_threshold = 0.8
 swarm_max_concurrent_agents = 32
 
 [terminal]
 
-# [hooks] was removed. It pointed at jcode-tool-policy (pre_tool) and
-# jcode-audit-log (post_tool), both since deleted from ~/.local/bin. They
-# gated remote pushes and commits on ambient/* branches, and appended every
-# tool call to ~/.jcode/audit.log. Nothing gates any of that now.
+# [hooks] is live in v1.8.0 and this repo deliberately does not use it. The
+# old jcode-tool-policy (pre_tool) and jcode-audit-log (post_tool) scripts
+# are deleted from ~/.local/bin, so nothing gates remote pushes and commits
+# on ambient/* branches and no tool call is appended to ~/.jcode/audit.log.
+# The hook surface itself is not gone: a pre_tool hook runs before every
+# tool call and can veto it (exit code 2 blocks the call). See
+# docs/HOOKS.md.
 
 [ambient]
 enabled = true
@@ -160,11 +177,10 @@ max_interval_minutes = 30
 pause_on_active_session = true
 proactive_work = true
 work_branch_prefix = "ambient/"
-# visible = false runs the cycle headlessly, straight through the agent.
-# visible = true spawns a kitty window running `jcode ambient run-visible`
-# and waits for the TUI cycle to finish, falling back to headless if the
-# kitty spawn fails. runner.rs:879 passes this flag to
-# run_cycle_with_visible_launcher, which branches on it at runner.rs:916.
+# visible = false runs the cycle headlessly, in process.
+# visible = true spawns a full TUI and waits for the cycle to finish, falling
+# back to headless if the terminal launch fails
+# (crates/jcode-app-core/src/ambient/runner.rs:915-931, :1091).
 visible = false
 
 [safety]
@@ -213,14 +229,16 @@ prevent_sleep_while_streaming = true
 
 [autoreview]
 # End-of-turn reviewer. It inspects the repo's actual changes (git diff and
-# focused file reads) and reports findings with severity and file paths, so it
-# covers independent verification without spending a worker lane on it.
+# focused file reads) and reports findings with severity and file paths, so
+# when it runs it covers independent verification without spending a worker
+# lane on it.
 #
 # `enabled` only seeds the session flag, and the automatic end-of-turn trigger
-# lives in the TUI's local turn path. On v0.99.1 the product TUI runs in remote
-# mode, so the trigger does not fire there: `enabled` is read and reported by
-# `/autoreview status`, and `/autoreview now` still launches a reviewer on
-# demand. The trigger does fire in a local, non-remote TUI.
+# lives in the TUI's local turn path. In v1.8.0 the trigger returns early when
+# the TUI is remote, and the product TUI is remote, so it does not fire there:
+# `enabled` is read and reported by `/autoreview status`, and `/autoreview now`
+# still launches a reviewer on demand. The trigger does fire in a local,
+# non-remote TUI.
 # `jcode ambient run-visible` builds one, and the ambient runner spawns it when
 # `[ambient] visible = true`.
 # Set `enabled = false` to keep the session flag off.
@@ -230,9 +248,9 @@ enabled = true
 # End-of-turn completion manager. It tells the agent whether to continue and
 # what to do next, and only says stop when the intent has been carried through.
 #
-# Same caveat as [autoreview]: the automatic end-of-turn trigger does not fire
-# in the product TUI on v0.99.1. `/autojudge now` still launches a judge on
-# demand.
+# Same caveat as [autoreview]: in v1.8.0 the automatic end-of-turn trigger
+# returns early in the product (remote) TUI, so it does not fire there.
+# `/autojudge now` still launches a judge on demand.
 enabled = true
 
 [launch_hotkeys]

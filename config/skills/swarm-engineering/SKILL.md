@@ -114,8 +114,8 @@ says so.**
   **When the end event is the budget, the report is the only remaining action.**
   **One exception per phase: when a named acceptance criterion is still
   unanswered, the agent may make one additional targeted read that answers it.
-  That read is the last of the phase. A second request for another look is
-  an escalation, not a read. The same rule governs a declaration of
+  That read is the last one of the phase. A second request for another look
+  is an escalation, not a read. The same rule governs a declaration of
   *incompleteness*: "I have the implementation shape, but I need to check the
   migration" licenses exactly one read with a named target; a second read is not
   licensed.**
@@ -129,6 +129,16 @@ read in full counts as a read of that path.
 In a corpus of 334 sessions, 43% of 7,269 read-tool calls repeated a path this
 way, in 44% of sessions.
 Read a range when you need a range.
+
+**A failed read is not a read.** A read that fails, or returns nothing,
+is not repeated: the lane states what it tried, what it got and what it does
+next, and moves on. A lane that retries the same read is thrashing; the
+coordinator sees it in `swarm list` and `swarm summary`.
+
+**The first obligation is a write, not a re-read.** A lane that has read a path
+and has a design edits it. The design travels in the
+requirement of record (the todo's `details`) and in the brief, so it survives
+the compaction.
 
 #### 2.3.5 Bounding the Verification Phase
 
@@ -165,12 +175,12 @@ A proportionate lifecycle:
 
 Understand → Investigate → Design → Execute → Validate → Report
 
-Execute and Validate are the overlay's Implement and Verify, and Report is the
-lane's conclusion. **A phase ends on its deliverable, not on a write. A todo, a
-plan, or a scratch file is not a deliverable and does not end a phase.**
+Execute and Validate are the overlay's Implement and Verify, Report is the
+lane's conclusion. **A phase ends on its deliverable, not on a write.** A todo
+a plan, or a scratch file is not a deliverable.
 
 Move forward once the evidence supports the next action; return to an
-earlier phase only when new evidence justifies it.
+earlier phase only on new evidence.
 
 A lane that has met the thresholds in section 2.3.1 and keeps reading is not
 progressing, it is failing to report. Section 2.3.3 makes the transition
@@ -199,8 +209,8 @@ requirements or authorize unrelated refactoring.
 - **Code Health** describes maintainability and structural condition.
 - **Change Risk** describes the risk the proposed change introduces.
 
-Do not infer one from the other. A healthy, central interface may be
-high-risk to modify; an unhealthy but isolated module may be low-risk.
+Do not infer one from the other: a healthy, central interface may be
+high-risk to modify, an unhealthy but isolated module low-risk.
 
 #### 2.7.2 Scope the Assessment
 
@@ -215,15 +225,15 @@ dependencies that could materially affect the objective. Consider:
 - **Change surface:** which interfaces, shared state, side effects, and
   downstream consumers may be affected?
 
-Do not inspect the entire repository to complete this checklist. Mark
-inapplicable dimensions and unavailable evidence as unknown.
+Do not inspect the whole repository; mark inapplicable dimensions and
+unavailable evidence as unknown.
 
 #### 2.7.3 Collect Evidence
 
 Prefer evidence from the repository and toolchain: source code, interfaces,
-dependency relationships; existing tests and reproducible results; coverage
-reports; static analysis, linting, type checking; git diff and history;
-documented contracts.
+dependencies; existing tests and reproducible results; coverage reports;
+static analysis, linting, type checking; git diff and history; documented
+contracts.
 
 For each material finding, identify its source. Distinguish measured results,
 observed facts, inferences, assumptions. Do not fabricate metrics or combine
@@ -235,9 +245,9 @@ universal rule.
 
 #### 2.7.4 Assess Change Risk
 
-Consider the change's module count and dependency reach, interface and
-compatibility impact, shared state and side effects, behavioral sensitivity,
-test and regression protection, and uncertainty about existing behavior.
+Consider module count, dependency reach, interface and compatibility
+impact, shared state and side effects, behavioral sensitivity, test and
+regression protection, and uncertainty about existing behavior.
 
 Use Low, Medium, or High only when the classification helps the decision.
 State evidence and reasons. Do not invent a numerical risk formula.
@@ -249,9 +259,9 @@ or sequential; worker boundaries and file ownership; whether an investigation or
 behavioral baseline comes first; test depth and review method; whether a human
 decision comes before implementation.
 
-High risk does not prohibit a change; it calls for proportionate
-guardrails. Do not create a separate assessment worker unless the assessment
-is a bounded deliverable that materially unblocks the task.
+High risk does not prohibit a change; it calls for proportionate guardrails.
+Do not create a separate assessment worker unless it is a bounded deliverable
+that materially unblocks the task.
 
 #### 2.7.6 Compare Before and After
 
@@ -306,8 +316,8 @@ speculative generalization.
 #### Step 4: Implement
 
 Make focused changes. Preserve unrelated behavior and minimize the change
-surface. Do not modify unrelated files merely for consistency unless
-the objective requires it.
+surface. Do not modify unrelated files for consistency unless the objective
+requires it.
 
 #### Step 5: Validate
 
@@ -434,14 +444,13 @@ Verification is complete at a condition in section 2.3.5, which for this role me
 
 Do not continue adding tests once required behavior has been verified. A check
 that passes whatever happens is not evidence: repair it, run it once, and move
-on to the next criterion. See section 2.3.5.
+on. See section 2.3.5.
 
 ### 4.6 Tester Boundaries
 
 The Tester should not:
 - Treat passing tests as proof of untested behavior.
 - Assume implementation correctness from code structure alone.
-- Modify production implementation by default.
 - Hide environmental or test infrastructure problems.
 - Expand test scope indefinitely.
 - Report speculative failures as confirmed defects.
@@ -550,18 +559,16 @@ A review need not prove the absence of every hypothetical defect.
 
 ### 5.7 Avoid Review Loops
 
-Do not repeat a review simply because another review might find another
-possible improvement.
+Do not repeat a review because another review might find another improvement.
 
 After remediation, re-examine the affected code, verify the finding is
 addressed, check adjacent behavior for regressions, and reopen broader review
-only when new material evidence justifies it. A localized correction does not
-require a full review cycle.
+only when new material evidence justifies it. A localized correction needs no
+full review cycle.
 
 ### 5.8 Reviewer Boundaries
 
 The Reviewer should not:
-- Implement fixes by default.
 - Treat style preferences as blocking defects.
 - Report hypothetical risks without a credible mechanism or impact.
 - Expand scope without justification.
@@ -582,16 +589,13 @@ state.
 
 ### 6.1 Developer → Tester
 
-Provide implemented behavior, changed files, requirements addressed, interfaces
-and assumptions, tests already executed, known limitations, and expected
-behavior to verify. The Tester derives and executes the verification
-independently.
+Provide the Developer deliverable and the expected behavior to verify. The
+Tester derives and executes the verification independently.
 
 ### 6.2 Developer → Reviewer
 
-Provide objective and requirements, actual change summary, changed files and
-interfaces, important design decisions, known risks or limitations, and
-validation already performed. The Reviewer inspects the actual diff
+Provide the objective and requirements, the Developer deliverable, and the
+validation performed. The Reviewer inspects the actual diff
 independently.
 
 ### 6.3 Tester or Reviewer → Developer
@@ -621,8 +625,7 @@ three-worker pipeline.
   risks justify independent inspection; the Reviewer reviews the actual
   implementation.
 - **Developer + Tester + Reviewer:** complex or high-risk work; testing and
-  review can run in parallel when both inspect a stable implementation
-  independently.
+  review can run in parallel when both inspect a stable implementation.
 - **Tester and/or Reviewer Without Developer:** the assignment concerns an
   existing implementation, test coverage, or independent assessment. The role
   stays in scope and does not own unrelated implementation.
@@ -634,10 +637,9 @@ Each worker must understand the assignment before execution.
 A complete assignment should specify label, role, objective, context, known
 facts and evidence, open questions, scope, out-of-scope boundaries,
 constraints, expected output, acceptance criteria, dependencies, ownership, a
-target list, an evidence budget, a stop condition (the exit criteria the role
-lists below name), a report contract, and validation expectations. A brief
-without a target list, an evidence budget, or a stop condition is not ready to
-dispatch.
+target list, an evidence budget, a stop condition (the exit criteria below
+name), a report contract, and validation expectations. A brief without a
+target list, an evidence budget, or a stop condition is not ready to dispatch.
 
 If essential information is missing, identify it. Do not compensate for an
 unclear assignment with unbounded investigation.
@@ -652,7 +654,7 @@ by the chat message. See section 13.
 Engineering work succeeds when the objective is satisfied, changes stay in
 scope, contracts and constraints are preserved, verification rests on actual
 evidence, material risks and limitations are communicated, the Coordinator can
-evaluate it, and the work is ready for integration or reports why it is not.
+evaluate it, and the work is ready for integration or reports why not.
 
 **The goal is settled evidence, correct decisions, focused
 execution, and verifiable deliverables.**
@@ -668,9 +670,9 @@ the Skill for its role (`swarm-craft-developer`, `swarm-craft-tester`,
 `swarm-craft-reviewer`), the core (`swarm-craft-shared`), and the language in
 play (`swarm-craft-python`, `swarm-craft-java`, `swarm-craft-go`,
 `swarm-craft-typescript`, `swarm-craft-rust`). The assignment names the Skills
-a lane loads, the way it names the files the lane may touch; a lane given
-none works from this document alone: the craft sharpens the work and never
-carries a rule this document does not already state.
+a lane loads, the way it names the files it may touch; a lane given none
+works from this document alone: the craft sharpens the work and never carries
+a rule this document does not state.
 
 When Skill availability or inheritance is uncertain, include the essential role
 procedure in the assignment, the scope and acceptance criteria, and do not
@@ -678,6 +680,14 @@ assume a worker has read this document.
 
 Workers must follow the actual runtime capabilities and tool restrictions of
 the active Jcode version.
+
+**What a worker actually gets.** A worker runs in its own runtime, not the
+coordinator's: it gets a **fresh tool registry**. It runs on the
+**coordinator's model** and keeps the coordinator's **auth route**.
+**Effort is not per-call**: `agents.swarm_effort` pins it. Its place in the
+swarm is reachable through the `swarm` tool's real sub-commands:
+`message`, `list`, `status`, `stop` and `list_models`. Jcode v1.8.0 has no
+board, no task queue and no job list.
 
 ## 11. Coordinator Practice
 
@@ -688,34 +698,32 @@ Practice that makes the policy above work; it does not change the policy.
   that must share a file run in sequence.
 - **Run the independent verification once, at acceptance.**
 - **Put an open product decision in front of the human before you delegate.**
-  A worker cannot make that call. Ask once, up front, and write the answer into
+  A worker cannot make that call: ask once, up front, and write the answer into
   the brief.
 - **An assignment names every surface the worker may touch.** Give it the
   files it may write, the commands it may run, and the surfaces it must not
   touch. A worker that meets a surface it was not given stops and reports: it
-  does not explore, and it installs nothing into the host.
+  explores nothing and installs nothing into the host.
 - **Name one test file per function in every brief.** The Developer owns the
   implementation smoke test, the Tester owns the requirement-clause file. The
   Tester's file cites the requirement each test covers; a requirement with no
   test is a reported coverage gap, never a silent pass.
 - **Accept a worker's executed evidence as the evidence for that claim.**
-  Re-run a check only when the files changed after that worker's run.
-- **Never poll with sleeps or wait loops.** Use `swarm await_members`: it waits
-  in the background and notifies you when a worker finishes.
+  Re-run a check only when the files changed after that run.
+- **Never poll with sleeps or wait loops.** Use `swarm await_members`: an
+  asynchronous wait that returns while the workers still run and notifies you
+  when one finishes.
 - **Keep one ledger row per round.** The `todo` list is the ledger: the lanes
   spawned, what each owns, the verdict, and the evidence source.
-- **Bound your own read phase.** The coordinator's own read phase, budget, and
-  stop condition are the same rules a lane follows; a brief bounds a worker,
-  nothing bounds the coordinator's own reading. Before your own first read,
-  state the finite set of things you need to know and read only those. A named
-  section, category, or file is the scope, not a licence to read the whole
-  specification. The soft default is 45 tool calls before the first edit,
-  scaled to the target set at 5 tool calls per target item, with a floor of 20
-  and a cap of 45. See section 2.3.1, section 2.3.3, and section 2.3.4.
-- **Bound your own verification phase.** The verification phase has a target
-  set too, and it ends when the acceptance criteria are checked, when a check
-  cannot fail, when the remaining question could change the delivered result,
-  or when the budget is spent. See section 2.3.5.
+- **Bound your own read phase.** A brief bounds a worker; nothing bounds the
+  coordinator's own reading. Before your own first read, state the finite set
+  you need and read only those; a named scope is not a
+  licence to read the whole specification. The soft default is 45 tool calls
+  before the first edit, scaled to the target set at 5 tool calls per target item,
+  with a floor of 20 and a cap of 45. See section 2.3.1, section 2.3.3, and
+  section 2.3.4.
+- **Bound your own verification phase.** Section 2.3.5's target set, end
+  conditions and budget apply to you too.
 
 ### 11.1 Stopping a Lane That Overran Its Brief
 
@@ -724,21 +732,20 @@ stop: message first, stop second.
 
 1. **Check the lane before acting.** `swarm list` shows each member's status,
    activity age, and whether it is stalled. A `running` member with a fresh
-   activity age is working; one whose activity age grows while its targets
-   are covered is expanding scope.
+   activity age works; one whose activity age grows while its targets are
+   covered is expanding scope.
 2. **Message the lane.** Ask it to report what it has and mark the rest
    unverified. Name the requirement it still owes, and say it must not open
    new targets.
 3. **Do not repeat the message.** A worker that ignored a request to wrap up
    will not honour a soft instruction. Repeating it costs a round trip and
    buys nothing.
-4. **Stop the lane.** `swarm stop` terminates the worker. The coordinator
-   owns its own spawned workers, so this works without `force`. Use `force`
-   only for a session this coordinator did not spawn.
-5. **Record the loss.** Write into the
-   todo row which targets were completed, which were left unverified, and
-   that the remainder is not covered. A stopped lane is never reported as
-   finished.
+4. **Stop the lane.** `swarm stop` terminates the worker. Its `force`
+   parameter defaults to false, so it works for the coordinator's own spawned
+   workers; use `force` only for a session this coordinator did not spawn.
+5. **Record the loss.** Write into the todo row which targets were
+   completed, which were left unverified, and that the remainder is not
+   covered. A stopped lane is never reported as finished.
 
 The ladder ends at the report. A lane that overran is stopped and its overreach
 is recorded, not negotiated.
@@ -747,8 +754,9 @@ is recorded, not negotiated.
 what the worker wrote, so a stopped lane is not a total loss. The unwritten
 remainder is lost: stopping is last, not first.
 
-`swarm summary` reports a lane's recent tool calls. Use `swarm list` and the
-worker's own report for the result.
+`swarm summary` reports a lane's recent tool calls; it takes a
+`target_session` and returns its last ten by default. Use `swarm list` and
+the worker's own report for the result.
 
 ## 12. Requirement Matching
 
@@ -772,8 +780,8 @@ invent requirements.
 
 This section adds to the review completion gate: a review is complete only
 when every requirement carries a verdict and its evidence, or is reported as
-`not demonstrated`. Such a requirement blocks acceptance until it is checked
-or waived with a recorded reason.
+`not demonstrated`; such a requirement blocks acceptance until it is checked
+or waived with a reason.
 
 ## 13. Requirement Handover
 
@@ -794,25 +802,32 @@ worker.
 
 - The brief names the todos it covers. It does not repeat the requirement
   text: a copy in a chat message drifts.
-- No worker authors requirements, and no worker keeps a copy of the
-  requirement text in its own words.
+- No worker authors requirements or copies the requirement text in its own
+  words.
 - The todo list is where the requirement text comes from. If the brief
   describes a requirement differently, or names one the todo does not define,
-  the worker REPORTS THE CONFLICT and stops that requirement. It neither picks
-  a winner nor invents the missing one. The requirement is `not demonstrated`
+  the worker REPORTS THE CONFLICT and stops that requirement. It picks no
+  winner and invents nothing. The requirement is `not demonstrated`
   until the conflict is resolved; the other requirements are unaffected.
 - A worker cites the requirement as `<todo id>`. A verdict without that
   citation is `not demonstrated`.
 - A requirement whose todo cannot be read is `not demonstrated`, never `met`.
 - A todo is only authoritative over the behaviour it names. The Coordinator
-  reconciles it with the repository's existing tests before it is written. A
-  requirement that contradicts an existing test is a conflict in its own
-  right.
+  reconciles it with existing tests before it is written. A requirement that
+  contradicts an existing test is a conflict in its own right.
+
+- A verdict leaves a todo state: `met` leaves the todo `completed`; `not met`
+  leaves it `completed` with the failing evidence recorded. A requirement that
+  cannot be evidenced is `not demonstrated`: the worker reports it and the
+  Coordinator closes it that turn, with `cancel` and a non-empty reason, or by
+  making it a blocker (`requires_user_auth`, `waiting_on` a running task, the
+  goal's `cannot_complete`) so the lane pauses. It is never left open to be
+  searched again.
 
 ## 14. Native Verification Surfaces
 
-Jcode verifies independently without a worker; prefer these over spawning a
-critic.
+Jcode v1.8.0 verifies independently without a worker; prefer these over
+spawning a critic (14.1).
 
 - **`/autoreview`** reviews the session's actual changes (`git diff --stat`,
   focused file reads) and reports findings with severity and file
@@ -825,27 +840,29 @@ critic.
 - **`/review` and `/judge`** are the one-shot forms: they launch a headed
   review or judge session on demand, without the end-of-turn trigger.
 
-All are client-side TUI commands. A worker or headless agent cannot
-type them into the user's composer, and no tool exposes them to the model. An
-agent needing independent verification asks for it in its report.
+All are client-side TUI commands the user types: a worker or headless agent
+cannot type them into the user's composer, and no tool exposes them to the
+model. An agent needing independent verification asks for it in its report.
 
 ### 14.1 The end-of-turn trigger is mode-dependent
 
 `[autoreview] enabled` and `[autojudge] enabled` are the *default* for the
 session flag, nothing more. The automatic end-of-turn hook sits at the TUI's
-local turn path and bails out in remote mode, so the flag is set but no
-reviewer spawns. The local turn path is not dead code: `jcode
-ambient run-visible` builds a local, non-remote app, so the trigger fires
-there.
+local turn path and bails out in remote mode, so in the product TUI the flag
+is set but no reviewer spawns. The local turn path is not dead code: `jcode
+ambient run-visible` builds a local app, so the trigger fires there.
 
 Consequences for a Reviewer:
-- `/autoreview status` reporting "enabled" is not evidence that a review ran.
-  It reports the flag.
-- Do not treat "the flag was on" as independent verification. If the task
-  needs a review, request it with `/autoreview now` or `/review`, or read the
-  diff and run the tests directly.
+- `/autoreview status` reporting "enabled" reports the flag, not evidence that
+  a review ran. Do not treat "the flag was on" as verification: if the task
+  needs a review, use `/autoreview now` or `/review`, or read the diff and run
+  the tests directly.
 - Headless runs (`jcode run`, swarm workers, headless ambient cycles) have no
   TUI turn path, so the automatic trigger cannot fire there either.
+
+A long-running background task gets a `background_task_elapsed_review`
+nudge: a runtime-progress nudge, never a code review, never independent
+verification.
 
 The one-shot children are created with both flags disabled, so a review or
 judge does not spawn a review or judge of its own.

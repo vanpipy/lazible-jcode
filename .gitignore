@@ -31,6 +31,10 @@ config/mcp.json
 # editor scratch
 .scratch/
 
+# swarm round evidence: requirement sets, lane reports, verification scripts.
+# Local working material, not part of the shipped policy.
+.swarm/
+
 # macOS
 .DS_Store
 

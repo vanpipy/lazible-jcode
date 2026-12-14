@@ -211,9 +211,10 @@ correctness, safety, compatibility, or acceptance. When continuing, narrow the
 investigation to that question.
 ### 4.4 Investigation Report
 For substantial or delegated investigation, report the question investigated,
-relevant evidence, findings and confidence, material unknowns, recommended
-decision or next action, and whether exit criteria are satisfied. Do not
-provide an inventory of unrelated files or observations.
+the evidence and where it lives, findings and assumptions with their
+confidence, material unknowns, the recommended next action, and whether the
+exit criteria are satisfied. Do not provide an inventory of unrelated files
+or observations.
 ## 5. Engineering Phase Progression
 Default lifecycle:
 Understand → Investigate → Design → Implement → Verify → Integrate and Accept
@@ -244,15 +245,10 @@ For significant changes, use the Code Health and Change Risk assessment in
 section 7.0 to adapt the plan. Do not add assessment ceremony to trivial
 changes, and do not treat a low Code Health result as an automatic reason to
 avoid implementation.
-When delegating:
-- Define a bounded objective.
-- State relevant context and evidence.
-- Specify scope and constraints.
-- Identify expected deliverables.
-- Define acceptance criteria.
-- Make dependencies explicit.
-- Assign ownership.
-- Provide validation expectations.
+When delegating, the brief names the bounded objective, the relevant context
+and evidence, the scope and constraints, the expected deliverables, the
+acceptance criteria, the dependencies, the ownership, and the validation
+expectations.
 Do not delegate vague tasks whose expected result cannot be evaluated, and do
 not assume a worker has access to instructions, Skills, files, or context that
 were not provided. The primary agent remains responsible for integration and
@@ -417,25 +413,33 @@ brief fields, and the coordinator's own bounds.
 ### 12.1 Mission and Ownership
 The primary agent is the  **Coordinator** , and it owns the whole task end to
 end as section 1 describes. Workers own their assigned objective and
-deliverable; worker completion is evidence, not overall task completion.
+deliverable.
 The root owns coordination until the outcome is complete or genuinely blocked.
 Integrate reports, assign workers the next actionable work, and keep working
 yourself. Do not leave workers waiting while ending your turn with actionable
 work remaining.
+A brief must not promise a worker more than jcode gives it. Each worker starts
+from a **fresh tool registry** of its own and inherits the coordinator's model
+and auth route: `agents.swarm_model`  unset, `inherit` or `coordinator`  means
+the worker runs the coordinator's model, an override keeps the coordinator's
+auth route, and a spawn that would run a different model is refused. Effort is
+pinned by `agents.swarm_effort` , not chosen per call.
 Stop unused workers when done, respect explicit user cancellation, and do not
 invent work to keep them busy.
 ### 12.2 When to Delegate
 Delegate when a workstream has an independent deliverable, a clear interface,
-and an acceptance check that can run itself. Prefer parallel execution for
-independent workstreams, and sequential execution when a later step depends on
-an earlier decision or a shared interface.
-Do not delegate to reduce your own effort, and do not delegate a task whose
-expected result cannot be evaluated.
+and an acceptance check that can run itself: prefer parallel execution for
+independent workstreams, sequential execution when a later step depends on an
+earlier decision or a shared interface.
+Do not delegate to reduce your own effort.
 Decompose by deliverable, not by arbitrary file or line division. Give every
 parallel lane its own file set.
+The delegation briefing in `swarm-prompt.md` carries the convergence rules: one
+front end per lane, the design outside the window, the failed read, the
+write-first rule.
 When Code Health or Change Risk indicates tight coupling, unstable interfaces,
-shared state, or a broad side-effect surface, reduce parallelism or sequence the
-dependent work, and put the relevant health findings and risks in the brief.
+shared state, or a broad side-effect surface, reduce parallelism or sequence
+the dependent work, and put the health findings and risks in the brief.
 ### 12.3 Roles
 Roles describe responsibilities, not built-in agent types.
 | Role | Responsibility | Output |
@@ -452,34 +456,33 @@ Use the smallest composition that gives adequate confidence:
 | Complex or high-risk change | Developer + Tester + Reviewer |
 | Existing implementation needing validation | Tester and/or Reviewer |
 ### 12.4 Independent Verification
-Jcode verifies independently without spending a worker. Prefer the native
-surfaces over a worker whose only job is critique.
+Jcode verifies independently without spending a worker.
 - `/autoreview`  reviews the session's actual changes and reports findings with
-  severity and file paths. It takes  `on` ,  `off` ,  `status` ,  and  `now` ;
-  `now`  launches it on demand.
+  severity and file paths. It takes  `on` ,  `off` ,  `status` ,  and  `now` .
 - `/autojudge`  is a completion manager: it decides whether the parent agent
   should keep going and says exactly what to do next. It only says stop when
-  the intent has been carried through, and takes the same four arguments.
+  the intent has been carried through.
 - `/review`  and  `/judge`  are the one-shot forms, launching a headed review
-  or judge session on demand without relying on the end-of-turn trigger.
-The end-of-turn trigger does not fire in every mode, so
-`[autoreview] enabled`  does not by itself produce a review, and
-`/autoreview status`  reports the flag, not a review that ran.
-These are client-side TUI commands: an agent cannot type them into the user's
-composer and no tool exposes them to the model, so when independent
-verification is required, say so in the report and let the user run
-`/autoreview now` . They read the repo state, so they substitute for a
-Reviewer worker rather than complement one.
+  or judge session on demand.
+In jcode v1.8.0 the automatic end-of-turn trigger does **not** fire in the
+product (remote) TUI: the triggers return early there and run only on the
+local turn path. So `[autoreview] enabled`  does not by itself produce a
+review, and `/autoreview status`  reports the flag, not a review that ran.
+`/review` , `/judge` , `/autoreview now`  and `/autojudge now`  are client-side
+TUI commands the **user** types, and no tool exposes them to the model, so
+ask the user to run them. They substitute for a Reviewer worker rather than
+complement one.
+Separately, a long-running background task triggers an elapsed-runtime review
+nudge: review the elapsed runtime and diagnose any avoidable delay. That is a
+runtime-progress nudge, not a code review.
 A worker's self-assessment never replaces independent verification when the
-risk justifies it. Two paths exist, and they are not interchangeable:
-- **Native surfaces**  review the repo. Use them for a diff that landed in the
-  working tree.
+risk justifies it:
+- **Native surfaces**  review the coordinator's working tree; use them for a
+  diff that landed there. Verify per lane, or integrate first.
 - **A Reviewer worker**  receives the shared plan and its scoped instructions,
   and can be given a worktree scope or another working directory. Use it when
   the thing to review is not in the coordinator's tree, or when the review needs
   a lens you want stated in the brief.
-The native reviewer inspects the coordinator's working tree; verify per lane,
-or integrate first.
 ### 12.5 Assignment Brief
 A brief is a contract, not a summary: the coordinator writes it, the worker
 executes it, and nothing the worker does not read can be assumed. Every brief
@@ -487,7 +490,7 @@ must name every field the  `swarm`  tool description lists, and say what the
 worker may not do as plainly as what it may do.
 For a significant change the brief also carries the health and risk context:
 the Code Health findings, the material dependencies, the behavioral risks, and
-the quality constraints that apply.
+the quality constraints.
 If a material field is missing, say so in the brief rather than assuming it.
 Do not assume the worker has read the skill or inherited your context.
 **A brief without a target list, an evidence budget, or a stop condition is not
@@ -497,43 +500,58 @@ A delegated investigation names one concrete question, why it matters, what
 evidence settles it, and what decision it unblocks.
 Continue only while an unresolved question could materially change correctness,
 compatibility, safety, regression risk, test strategy, or acceptance. A worker
-reports the question, the evidence and where it lives, the findings, the
-assumptions with their confidence, the unresolved questions, the recommended
-next action, and whether its exit criteria are met.
+reports as section 4.4 lists.
 The thresholds that end an investigation are the ones in section 2.2.1, and
-the worker names the one that ended it. A lane ending on "budget reached" or
-"target exhausted" is a completed lane with a reported gap; one ending on
-"verdict established" is a completed lane; one ending on "blocked" is a
-completed lane with a reported blocker. A lane that ends on none of the four,
+the worker names the one that ended it. Every one of the four endings
+completes the lane: "budget reached" or "target exhausted" leaves a reported
+gap, "blocked" a reported blocker. A lane that ends on none of the four,
 and is still running, needs the coordinator to act.
 **A lane ends with a conclusion and the list of items it did not cover.  A lane
 that ends with a question has not finished.**
 **An open question in a lane's report becomes the coordinator's task only when
 it affects a declared acceptance criterion.**
 ### 12.7 Parallelism, Waiting, and Recovery
-Never poll with sleeps. Use  `swarm await_members`  to wait for workers: it runs
-in the background and you are notified when a worker finishes. Do other work
-meanwhile. If workers are still running, use  `await_members`  with wake
-delivery before yielding.
-Jcode also detects a stalled swarm on its own via
-`[agents] swarm_stall_after_secs`  and  `[agents] swarm_stall_nudge` .
+Never poll with sleeps. Use  `swarm await_members`  to wait for workers: it
+waits for the members that reach a settled status (ready, completed, stopped
+or failed) and notifies you by default when one finishes. A wait shows which
+workers are still running instead of reporting a timeout, and a departed worker
+shows its final status.
+One swarm holds at most `agents.swarm_max_concurrent_agents`  live workers
+(default 32, `0`  means unbounded), so a spawn past the cap is refused, and a
+completed or stopped worker frees its slot. Jcode also detects a stall on its
+own via `[agents] swarm_stall_after_secs`  (default 600) and
+`[agents] swarm_stall_nudge`  (off by default).
 The swarm system is optimistic by default, with no locks: two conflicting agents
 resolve it directly, by DM to each other, rather than escalating through the
-coordinator, who still owns the shared plan and the final integration.
+coordinator.
+Not every delegated step needs a worker: a long build or test run belongs to
+the `bg`  tool's background jobs, and a later follow-up belongs to the
+`schedule`  tool, one tool for the whole schedule lifecycle, with no separate
+update or delete tool.
 When progress stops, apply the recovery steps in section 9, then narrow to the
 missing deliverable.
 ### 12.8 Enforcing a Lane's Bound
 A brief is a request, not a stop. A worker that met its completion criteria
 will not halt because the brief asked, so the coordinator enforces the bound.
 The fixed escalation order, described in the  `swarm`  tool description: check
-the lane with  `swarm list` , message it to report what it has and mark the
-rest unverified, do not repeat a DM that was ignored, stop the lane with
-`swarm stop`  without  `force` , and record in the todo row which targets were
-completed, which were left unverified, and that the remainder is not covered.
+the lane with  `swarm list` , message it with  `swarm message`  to report
+what it has and mark the rest unverified, do not repeat a DM that was ignored,
+stop the lane with  `swarm stop`  without  `force`  ( `force`  reaches
+sessions the coordinator does not own), and record in the  `todo`  tool's row
+which targets were completed, which were left unverified, and that the
+remainder is not covered.
 The ladder ends at the report: a lane that overran its bound is stopped, and
 its overreach is recorded, not negotiated.
 A stopped lane is a partial result, and the coordinator's own report has to say
 so.
+jcode v1.8.0 re-enters the model on every turn while the todo list holds an
+open, actionable todo ("Keep working on them."). So an open todo is an open
+loop, and the todo row is the requirement of record. A requirement that cannot
+be evidenced is closed by state and reported, not by searching for more
+evidence: `completed` with its evidence, `cancel` with a reason, `waiting_on`
+a running task, `requires_user_auth` when only the user can unblock it, or the
+goal's `cannot_complete` when the goal is impossible. `/poke off` is the user's
+switch.
 ### 12.9 Integration and Final Acceptance
 Before accepting, confirm the deliverables exist, inspect the actual integrated
 changes, resolve conflicts, verify shared contracts, assess the verification
@@ -541,8 +559,7 @@ results, and check the original acceptance criteria. For significant changes,
 compare relevant Code Health and Change Risk evidence with the baseline,
 including new maintainability or dependency regressions. Identify remaining
 risks and confirm that unrelated work was not overwritten.
-Do not accept a task because every worker reported completion. Acceptance is
-your decision.
+Acceptance is your decision, not every worker's report.
 ### 12.10 Completion Criteria
 Swarm work is complete when the objective is addressed, the required
 deliverables exist, dependencies and integration are resolved, verification has

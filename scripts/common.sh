@@ -1,8 +1,10 @@
 # common.sh : shared by scripts/install and scripts/uninstall
 #
-# This file is sourced, never executed. It holds only what both scripts
-# need: the path set, the --help printer, and the log prefix. Anything
-# used by one script alone stays in that script.
+# This file is sourced, never executed. It holds what the scripts share:
+# the path set, the --help printer, the log prefix, and the removed-key
+# guard that scripts/install runs against a config file. The guard is
+# here because it has to be callable on its own, against any config
+# file; anything else used by one script alone stays in that script.
 #
 # Sourcing is safe here because $0 is always the entry script, not this
 # file. usage() reads the header comment of $0, so each script still
@@ -26,6 +28,75 @@ JCODE_CONFIG="$HOME/.jcode/config.toml"
 SKILLS_HOME="$HOME/.jcode/skills"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/lazible-jcode"
 STATE_FILE="$STATE_DIR/state.json"
+
+# Config keys jcode v1.8.0 removed.
+#
+# jcode ignores an unknown config key SILENTLY: no error, no warning
+# (crates/jcode-config-types/src/serde_lenient.rs:103-106 proves that a
+# removed key is ignored and the rest of the file still parses). A key in
+# this list is a setting that looks live and does nothing, and jcode will
+# never say so. This list is what turns that silence into a failed check.
+#
+# section.key, as the key appears in the TOML:
+#   display.diff_line_wrap     removed, no equivalent
+#     crates/jcode-config-types/src/display.rs:12-149
+#   display.overscroll_status  removed, no equivalent
+#     crates/jcode-config-types/src/display.rs:12-149;
+#     crates/jcode-config-types/src/serde_lenient.rs:103-106 names it
+#   agents.swarm_strip_layout  removed, no equivalent
+#     crates/jcode-config-types/src/lib.rs:595-678 has no such field
+#
+# shellcheck disable=SC2034
+REMOVED_CONFIG_KEYS=(
+    "display.diff_line_wrap"
+    "display.overscroll_status"
+    "agents.swarm_strip_layout"
+)
+
+# Print every key the config at "$1" carries that jcode v1.8.0 removed.
+#
+# One "section.key" per line on stdout. Returns 1 when such a key was
+# found and 0 when the config is clean. Returns 2 when the config could
+# not be read or parsed at all: a config that cannot be parsed cannot be
+# proven clean, so the caller has to treat 2 as a failure too.
+#
+# The read goes through tomllib, the parser the installer already depends
+# on (python3 3.11+), because a text search would also match a key that
+# only appears in a comment -- and a comment is exactly what a note about
+# a removed key looks like.
+find_removed_config_keys() {
+    # Exit codes: 0 = no removed key, 1 = at least one removed key (the
+    # keys are printed one per line), 2 = the file could not be read or
+    # parsed.
+    python3 - "$1" "${REMOVED_CONFIG_KEYS[@]}" <<'PY'
+import sys
+import tomllib
+
+path = sys.argv[1]
+removed = sys.argv[2:]
+
+try:
+    with open(path, "rb") as handle:
+        data = tomllib.load(handle)
+except OSError as exc:
+    print(f"{path}: cannot be read: {exc}", file=sys.stderr)
+    sys.exit(2)
+except tomllib.TOMLDecodeError as exc:
+    print(f"{path}: does not parse: {exc}", file=sys.stderr)
+    sys.exit(2)
+
+found = []
+for key in removed:
+    section, _, name = key.partition(".")
+    values = data.get(section)
+    if isinstance(values, dict) and name in values:
+        found.append(key)
+
+for key in found:
+    print(key)
+sys.exit(1 if found else 0)
+PY
+}
 
 usage() {
     # Print the leading comment block of the entry script, whatever length

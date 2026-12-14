@@ -13,7 +13,7 @@
 #   1. preflight  : deps (bash / python3 3.11+), writable paths, no symlinked config
 #   2. config     : config/config.toml              -> ~/.jcode/config.toml
 #   3. skills     : config/skills/*/SKILL.md        -> ~/.jcode/skills/*/
-#   4. verify     : 6 checks
+#   4. verify     : 7 checks
 #   5. state      : ~/.local/state/lazible-jcode/state.json
 #
 # Not managed here:
@@ -291,7 +291,7 @@ phase_verify() {
     section "phase 4: verify"
 
     if [[ $dry_run -eq 1 ]]; then
-        echo "  would run 6 checks (skipped in --dry-run)"
+        echo "  would run 7 checks (skipped in --dry-run)"
         return 0
     fi
 
@@ -331,6 +331,49 @@ phase_verify() {
 
     python3 -c "import tomllib,sys; tomllib.load(open('$JCODE_CONFIG','rb'))"
     check "$JCODE_CONFIG parses"
+
+    # A key jcode v1.8.0 removed is a setting that looks live and does
+    # nothing: jcode ignores an unknown config key silently, with no
+    # error and no warning, so nothing in jcode will ever report it.
+    # This check is what reports it.
+    #
+    # The config checked here is the SHIPPED one -- the file this repo
+    # installs into ~/.jcode/config.toml, and the file the repo
+    # controls. A live config that has drifted away from it is already
+    # reported by the comparison below.
+    # find_removed_config_keys exits 0 when the config carries no removed
+    # key, 1 when it carries one (the keys are printed one per line), and
+    # 2 when the file could not be read or parsed.
+    local removed_out="" removed_status=0
+    removed_out="$(find_removed_config_keys "$REPO/config/config.toml")" \
+        || removed_status=$?
+
+    local removed_keys=() removed_key
+    if [[ $removed_status -lt 2 ]]; then
+        while IFS= read -r removed_key; do
+            if [[ -n "$removed_key" ]]; then
+                removed_keys+=("$removed_key")
+            fi
+        done <<< "$removed_out"
+    fi
+
+    # The report has to name the FILE and the KEY. A reader who is told
+    # only that a check failed has to go and find the key themselves.
+    local removed_label="$REPO/config/config.toml carries no key jcode v1.8.0 removed"
+    if [[ $removed_status -eq 1 ]]; then
+        removed_label="$REPO/config/config.toml carries a key jcode v1.8.0 removed: ${removed_keys[*]}"
+        echo "  jcode ignores an unknown config key silently, so each key below does nothing:"
+        for removed_key in "${removed_keys[@]}"; do
+            echo "    $removed_key"
+        done
+    elif [[ $removed_status -ne 0 ]]; then
+        # find_removed_config_keys already named the file and the reason.
+        # A config that cannot be read cannot be proven clean.
+        removed_label="$REPO/config/config.toml could not be checked for removed keys"
+    fi
+
+    [[ $removed_status -eq 0 && ${#removed_keys[@]} -eq 0 ]]
+    check "$removed_label"
 
     [[ ! -L "$JCODE_CONFIG" ]]
     check "$JCODE_CONFIG is a regular file, not a symlink"

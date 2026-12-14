@@ -291,7 +291,7 @@ language. `printf` over `echo` for data. Never `rm -rf` a variable.
 * The **process** — how a lane works, what it reports, who decides. That is the
   `swarm-engineering` skill.
 * The **host** — which surfaces exist here, which tools are live. That is the
-  host note the prompt carries.
+  prompt overlay (`~/.jcode/prompt-overlay.md`).
 * The **repository** — its conventions, its layout, its own documentation. Read
   those before this Skill; they win where they disagree.
 * The **language** — the idioms of the language you are writing in. That is the
