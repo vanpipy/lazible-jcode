@@ -11,21 +11,20 @@ in what order, and what its report has to carry. This Skill owns the **craft of
 the edit** — how a change is shaped before it is written, what the finished
 code says by itself, and what is proved while the writing happens.
 
-The `swarm-craft-shared` Skill, a sibling Skill, holds the shared core: the three checks that
-hold in every language, the twelve pieces, the other stacks. This Skill says
-how a Developer applies that core while writing code. Where the two overlap,
-this Skill is the narrower reading of it, for the Developer's hand.
+The `swarm-craft-shared` Skill, a sibling Skill, holds the shared core: the
+three checks, the twelve pieces, the other stacks. This Skill is the narrower
+reading of that core, for the Developer's hand.
 
-Everything here is a rule you can be shown to have followed or broken. If a
-piece cannot be checked, it is advice, not guidance — treat advice as optional
-and guidance as binding.
+Everything here is a rule you can be shown to have followed or broken. A piece
+that cannot be checked is advice, not guidance — treat advice as optional and
+guidance as binding.
 
 A brief names this Skill and the section that applies: "read §3 of the
 developer's craft before you change a module boundary". A brief that names a
 role and no piece leaves the lane guessing what good looks like.
 
-The language Skill carries the idioms. The repository's own
-conventions win where they disagree with any of these Skills.
+The language Skill carries the idioms. The repository's own conventions win
+where they disagree with any of these Skills.
 
 ## 2. Name the target before the edit
 
@@ -113,17 +112,17 @@ says what the Developer does with them.
   it fails, and report the failing observation.
 * A check that compares the wrong thing passes for the wrong reason. Assert on
   the behaviour the requirement names, not on a name or a substring.
-* Re-derive every number a second way before you report it, and give both
-  numbers with the methods named.
-* Run the code where it runs: the interpreter, the working directory and the
+* Re-derive every number a second way, and give both numbers with the methods
+  named.
+* Run the code where it runs: the interpreter, the working directory, the
   configuration the consumer uses. A scratch copy proves something about the
   scratch copy.
 * Run the check again after the last edit to the code it covers. A check that
-  ran before the final change is not evidence about the final change.
-* Report the failures you found and the failures you caused. Do not hide
-  either, and do not report a check you did not run.
-* The validation that matters for this change is the one that fails when the
-  behaviour is wrong. Find it, and run it.
+  ran before the final change is not evidence about it.
+* Report the failures you found and the failures you caused. Hide neither, and
+  do not report a check you did not run.
+* The validation that matters is the one that fails when the behaviour is
+  wrong. Find it, and run it.
 
 ## 6. The language pieces
 
@@ -132,10 +131,7 @@ says what the Developer does with them.
 * Read the piece that matches what you are changing, before you change it.
 * A brief names the language Skill and the piece: "read §6 of the Python craft
   before you touch the error handling".
-* The shared pieces apply on top of the language Skill. The language Skill
-  carries the idiom; the `swarm-craft-shared` Skill carries the rule behind it.
-* A language that deserves its own Skill gets one, as its own Skill: the same
-  ground, in that language's own idioms, under that Skill's own numbered
-  sections. The `swarm-craft-shared` Skill's twelve pieces stay the shared rules behind them.
+* The shared pieces apply on top of the language Skill: the language Skill
+  carries the idiom, the `swarm-craft-shared` Skill the rule behind it.
 * Where the repository's conventions disagree with the language Skill, the
   repository wins. Say in the report that they did.

@@ -7,14 +7,12 @@ description: The TypeScript pieces - the idioms, the version floors and the trap
 
 ## 0. How to use this Skill
 
-The `swarm-engineering` skill owns the **process** — what a lane does, what it
-reports — and the `swarm-craft-shared` Skill owns the **shared pieces** that hold in every
-language. This Skill owns the **idioms**: the TypeScript rules that are not
-generic, the version floors they carry, and the traps this language has shipped.
+This Skill owns the **idioms**: the TypeScript rules that are not generic, the
+version floors, and the traps this language has shipped.
 
-Read the piece that matches what you are changing, before you change it: "read
-§6 of the TypeScript craft before you touch the error handling". Everything here
-is checkable — a rule that cannot be checked is advice, not guidance.
+Read the piece that matches what you are changing, before you change it. A
+brief names the piece: "read §6 of the TypeScript craft before you touch the
+error handling".
 
 Two facts shape the rest: TypeScript types are **erased** at runtime, so a typed
 API still has to validate what comes in; and the type system is **structural**,
@@ -184,7 +182,7 @@ so two unrelated classes with the same members are interchangeable.
 
 ## 19. The common traps
 
-A checklist, not a style guide — each line is a bug that has shipped:
+AA checklist — each line is a bug that has shipped:
 
 * A cast that hides a shape change: `x as Foo` compiles for any `x`.
 * `any` at one seam, erased types for the whole call chain.

@@ -6,37 +6,34 @@ description: The tester's craft - choose the oracle, make the check discriminate
 
 ## 1. How to use this Skill
 
-The `swarm-engineering` skill owns the **process**: what a Tester does, in what order, and what
-the report has to carry. This Skill owns the **craft of the check** — how the
-oracle is chosen, how a check is made to discriminate, and what makes a
-result worth reporting. Nothing here repeats the process; everything here is
-about the thing the process asks for.
+The `swarm-engineering` skill owns the **process**: what a Tester does, in what
+order, and what the report has to carry. This Skill owns the **craft of the
+check** — how the oracle is chosen, how a check is made to discriminate, and
+what makes a result worth reporting. Nothing here repeats the process.
 
-The `swarm-craft-shared` Skill, a sibling Skill, holds the shared core: the three checks that
-hold in every language, and the twelve pieces. The review smells live in
-the `swarm-craft-reviewer` Skill §4, a sibling Skill. This Skill says how a Tester applies that
-core. Where the two overlap, this Skill is the narrower reading of it, for the
-Tester's hand.
+The `swarm-craft-shared` Skill, a sibling Skill, holds the shared core: the
+three checks and the twelve pieces. The review smells live in
+`swarm-craft-reviewer` §4, a sibling Skill. This Skill is the narrower reading
+of that core, for the Tester's hand.
 
-Everything here is a rule you can be shown to have followed or broken. If a
-piece cannot be checked, it is advice, not guidance — treat advice as optional
-and guidance as binding.
+Everything here is a rule you can be shown to have followed or broken. A piece
+that cannot be checked is advice, not guidance — treat advice as optional and
+guidance as binding.
 
 Read the piece that matches the check you are about to write, before you write
 it. A brief names this Skill and the section that applies: "read §3 of the
 tester's craft before you write the assertion". A brief that names a role and
 no piece leaves the lane guessing what good looks like.
 
-The language Skill carries the idioms. The repository's own
-conventions win where they disagree with any of these Skills.
+The language Skill carries the idioms. The repository's own conventions win
+where they disagree with any of these Skills.
 
 ## 2. Choose the oracle
 
 The oracle is the observable behaviour the requirement names. It is the thing
 a reader of the requirement would see if they ran the artifact themselves.
 
-* The oracle is the observable behaviour the requirement names, never the
-  implementation's own value.
+* The oracle is never the implementation's own value.
 * A test that asserts what the code returns is not a check of what the code
   should return. It restates the implementation, and passes for any
   implementation, including the wrong one.
@@ -97,8 +94,6 @@ The cases that decide the requirement sit at the edges of what it allows.
 
 ## 5. Prove the check can fail
 
-After you write a check, make it fail on purpose and show that it fails.
-
 * Make it fail on purpose: invert the expectation, break the input, or revert
   the fix in a throwaway copy.
 * Show the failure: quote the failing output, the command, and the case that
@@ -121,7 +116,7 @@ After you write a check, make it fail on purpose and show that it fails.
   The four are different findings, and the report keeps them apart.
 * A verdict without evidence is not a verdict. Name the check, the command and
   the result that support it.
-* The requirement set wins over a report that disagrees with it. Where the two
+* The requirement set wins over a report that disagrees with it. Where they
   conflict, report the conflict; do not pick the one you can defend.
 * A check that cannot be run in this environment is `not demonstrated`, never
   `met`. Say what blocked it and what would unblock it.

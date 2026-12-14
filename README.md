@@ -30,6 +30,7 @@ scripts/install        ->  wires the two above
 | `scripts/install` | Copies config and skills into `~/.jcode` |
 | `scripts/uninstall` | Reverses install |
 | `scripts/common.sh` | Shared paths and helpers, sourced by both scripts |
+| `docs/native-capability-map.md` | What each `dsh-swarm-workflow` capability becomes in jcode, and what is dropped |
 | `.gitignore` | Keeps the live secrets out of git |
 
 `scripts/` holds the two installers and the helpers they share, and nothing
@@ -389,9 +390,9 @@ without losing policy:
 
 | Tier | Ceiling | Size now | Headroom | Why its bytes cost |
 | --- | --- | --- | --- | --- |
-| `config/swarm-prompt.md` | 7,000 | 6,983 | 17 | sent on every request in every session |
-| `config/prompt-overlay.md` | 34,500 | 34,431 | 69 | loaded once per session |
-| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 37,422 | 78 | loaded only when the Skill is activated |
+| `config/swarm-prompt.md` | 7,000 | 5,754 | 1,246 | sent on every request in every session |
+| `config/prompt-overlay.md` | 34,500 | 28,202 | 6,298 | loaded once per session |
+| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 30,806 | 6,694 | loaded only when the Skill is activated |
 
 The swarm prompt's ceiling is the strict one, because it is the only tier whose
 bytes are paid on every request, and the two always-on tiers sit close to
@@ -427,6 +428,17 @@ mapping, the failed-read and write-first rules, and the convergence layer the
 port had dropped all went in. The bytes they cost came out of restatement
 instead of rules — 512 bytes compressed in the swarm prompt, 542 in the
 overlay, 960 in the Skill — so the ceilings held while the policy grew.
+
+The three ceilings were not re-measured a fourth time, for the compression
+round, and that is the point of that round too: it took restatement out of the
+tiers without moving a rule. The files now weigh 5,754, 28,202 and 30,806
+bytes, and the headroom under the same 7,000, 34,500 and 37,500 ceilings is
+1,246, 6,298 and 6,694 bytes. The ceiling is a budget and not a ratchet: it
+says what a tier may carry, and a round that gives bytes back does not lower
+what the tier is allowed to carry later. A ceiling re-derived from the
+smaller files would be the change detector this file warns against — it could
+tell you that a file grew, but not that it is too large for its purpose — so
+the budget stays where it was and the table carries the new sizes.
 
 The structure of the tiers was asserted the same way, by a suite that is no
 longer in the tree. What it checked is worth keeping in the reader's head:
@@ -656,25 +668,26 @@ without the core growing with it, and its added clause states the new layout.
 
 | Skill | Ceiling | Size now | Headroom |
 | --- | --- | --- | --- |
-| `config/skills/swarm-craft-shared/SKILL.md` | 15,500 | 15,024 | 476 |
-| `config/skills/swarm-craft-developer/SKILL.md` | 8,000 | 7,892 | 108 |
-| `config/skills/swarm-craft-tester/SKILL.md` | 7,500 | 7,045 | 455 |
-| `config/skills/swarm-craft-reviewer/SKILL.md` | 6,000 | 5,888 | 112 |
-| `config/skills/swarm-craft-python/SKILL.md` | 10,000 | 9,645 | 355 |
-| `config/skills/swarm-craft-java/SKILL.md` | 10,500 | 10,114 | 386 |
-| `config/skills/swarm-craft-go/SKILL.md` | 12,000 | 11,790 | 210 |
-| `config/skills/swarm-craft-typescript/SKILL.md` | 11,000 | 10,747 | 253 |
-| `config/skills/swarm-craft-rust/SKILL.md` | 11,500 | 11,184 | 316 |
+| `config/skills/swarm-craft-shared/SKILL.md` | 15,500 | 12,766 | 2,734 |
+| `config/skills/swarm-craft-developer/SKILL.md` | 8,000 | 7,463 | 537 |
+| `config/skills/swarm-craft-tester/SKILL.md` | 7,500 | 6,756 | 744 |
+| `config/skills/swarm-craft-reviewer/SKILL.md` | 6,000 | 5,702 | 298 |
+| `config/skills/swarm-craft-python/SKILL.md` | 10,000 | 9,329 | 671 |
+| `config/skills/swarm-craft-java/SKILL.md` | 10,500 | 9,798 | 702 |
+| `config/skills/swarm-craft-go/SKILL.md` | 12,000 | 11,474 | 526 |
+| `config/skills/swarm-craft-typescript/SKILL.md` | 11,000 | 10,471 | 529 |
+| `config/skills/swarm-craft-rust/SKILL.md` | 11,500 | 10,893 | 607 |
 
 Each ceiling is the size that file weighed when it was ported, rounded up to
 the next 500 bytes, on the same rule the three tiers use. The nine Skills
-weigh 89,329 bytes together, and they are not always-on: a lane loads three of
+weigh 84,652 bytes together, and they are not always-on: a lane loads three of
 them, the core, the role, and the language in play.
 
-The pointer in the process Skill's section 10 costs 574 bytes. The Skill is
-now 37,422 bytes: above the 36,000-byte target it was held to, under the
-37,500-byte ceiling the tier table records. The overshoot buys the pointer,
-and it is reported rather than trimmed out of policy.
+The pointer in the process Skill's section 10 costs 444 bytes. The Skill is
+now 30,806 bytes: under the 36,000-byte target it was held above, and under
+the 37,500-byte ceiling the tier table records. The compression pass brought
+the Skill back under that target, and the pointer is paid for out of the
+space the pass gave back.
 
 ## Bounded swarm investigation
 
@@ -816,13 +829,16 @@ a line, or a command and its output. A phase ends on its deliverable, not on a
 write. A todo, a plan, or a scratch file is not a deliverable and does not end a
 phase.
 
-Three limits follow from the target set:
+Five limits follow from the target set:
 
 - A named section, category, or file is the scope. Reading the whole
   specification because a section of it was named is scope expansion.
 - The second read of a path needs a reason and the third stops it. The count
   is by path, not by call, so a slice, a grep, or a search over a path already
-  read in full counts as a read of that path.
+  read in full counts as a read of that path. A failed or empty read is not
+  retried: the agent says what it tried, what it got, and moves on.
+- The first obligation after the target set is answered is a write, not a
+  re-read. Edit, test, or report.
 - The soft default is 45 tool calls before the first edit, scaled at 5 tool
   calls per target item, with a floor of 20 and a cap of 45. The budget is set
   before the work starts and does not change while it runs. A lane does not

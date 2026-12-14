@@ -7,12 +7,10 @@ description: The Rust pieces - the idioms, the version floors and the traps, one
 
 ## 0. How to use this Skill
 
-The `swarm-engineering` skill owns the **process** — what a lane does, what it
-reports — and the `swarm-craft-shared` Skill owns the **shared pieces** that hold in every
-language. This Skill owns the **idioms**: the Rust rules that are not generic,
-the version floors they carry, and the traps this language has shipped. Read
-the piece that matches what you are changing, before you change it. Everything
-here is checkable: a rule you cannot check is advice, not guidance.
+This Skill owns the **idioms**: the Rust rules that are not generic, the
+version floors, and the traps this language has shipped.
+
+Read the piece that matches what you are changing, before you change it.
 
 ## 1. The surface: layout, packaging, the version floor
 
@@ -209,7 +207,7 @@ here is checkable: a rule you cannot check is advice, not guidance.
 
 ## 19. The common traps
 
-A checklist, not a style guide — each line is a bug that has shipped:
+AA checklist — each line is a bug that has shipped:
 
 * `unwrap()` or `expect()` on a value from outside the program.
 * `panic!`, `todo!()` or `unimplemented!()` left in a library.

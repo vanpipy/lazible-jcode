@@ -15,27 +15,22 @@ to work with.
 
 | Skill | What it is |
 | --- | --- |
-| the `swarm-craft-shared` Skill | this Skill: the core every lane uses |
-| the `swarm-craft-developer` Skill | the developer's craft: how a Developer applies the core to an edit |
-| the `swarm-craft-tester` Skill | the tester's craft: how a Tester applies the core to a check |
-| the `swarm-craft-reviewer` Skill | the reviewer's craft: how a Reviewer applies the core to a change |
-| the `swarm-craft-<language>` Skill | the language pieces, one Skill per language |
+| the `swarm-craft-shared` Skill | the core every lane uses |
+| the `swarm-craft-developer`, `swarm-craft-tester`, `swarm-craft-reviewer` Skills | the three role crafts |
+| the `swarm-craft-<language>` Skill | the language pieces, one per language |
 
-The language-specific pieces are separate Skills, one per language, so that a
-language can be loaded on its own and grow without this Skill growing with it.
-The language Skills that ship with this set are the `swarm-craft-python` Skill,
-the `swarm-craft-java` Skill, the `swarm-craft-go` Skill, the
-`swarm-craft-typescript` Skill and the `swarm-craft-rust` Skill; each one
-carries its own nineteen numbered sections — that language's reading of the
-same ground, in its own idioms — while the twelve pieces in §3 stay the shared
-rules behind them. A brief names the Skill and the piece: "read §3 of the
-tester's craft before you write the check". A brief that names a role and no
-piece leaves the lane guessing what good looks like.
+The language pieces are separate Skills — `swarm-craft-python`,
+`swarm-craft-java`, `swarm-craft-go`, `swarm-craft-typescript`,
+`swarm-craft-rust` — so a language can be loaded on its own and grow without
+this Skill growing with it. Each carries its own nineteen numbered sections,
+that language's reading of the same ground, in its own idioms; the twelve
+pieces in §3 stay the shared rules behind them. A brief names the Skill and
+the piece: "read §3 of the tester's craft before you write the check". A brief
+that names a role and no piece leaves the lane guessing what good looks like.
 
-Everything here is a rule you can be shown to have followed or broken. If a
-piece cannot be checked, it is advice, not guidance — treat advice as optional
-and guidance as binding.
-
+Everything here is a rule you can be shown to have followed or broken. A piece
+that cannot be checked is advice, not guidance — treat advice as optional and
+guidance as binding.
 ## 2. The three checks that hold in every language
 
 These three are not in the skill, and they are the difference between a lane
@@ -47,31 +42,24 @@ that finished and a lane that knows whether it finished.
 for a reason other than the one it claims to measure is worse than no check,
 because it buys confidence it cannot pay for.
 
-**In practice.** Two failures are common and both are invisible to the author.
-A check that compares the wrong thing — a substring where a call was meant, a
-name where a behaviour was meant — passes for a reason that has nothing to do
-with the requirement. And a check whose guarding branch can never be reached
-never runs, so it reports a healthy number for a condition nobody exercises.
-
-**How you show it.** After you write a check, make it fail on purpose and show
-that it fails: invert it, break the input, or revert the fix in a throwaway
-copy. Report the failing observation. A check you have never seen fail is a
-claim, not a check.
-
+**In practice.** Two failures are common and both are invisible to the author:
+a check that compares the wrong thing — a substring where a call was meant —
+and a check whose guarding branch can never be reached, so it reports a
+healthy number for a condition nobody exercises.
+**How you show it.** Make the check fail on purpose and show that it fails:
+invert it, break the input, or revert the fix in a throwaway copy. Report the
+failing observation. A check you have never seen fail is a claim, not a check.
 ### 2.2 Re-derive every number a second way
 
 **The principle.** A measurement reported once is an assertion. The second
 method is what turns it into evidence.
 
-**In practice.** When a number matters, compute it again by a different route:
-a second tool, a different algorithm, a hand count, a different granularity. If
-the two methods disagree, the disagreement is the finding — it points at the
-measurement, not at the code.
-
+**In practice.** Compute every number that matters again by a different route: a
+second tool, a different algorithm, a hand count. If the two methods disagree,
+the disagreement is the finding — it points at the measurement, not at the code.
 **How you show it.** The report gives both numbers and names the methods. When
-the methods agree, the number is evidence. When they cannot be run apart, say
-that instead of presenting the single number as settled.
-
+they agree, the number is evidence. When they cannot be run apart, say that
+instead of presenting the single number as settled.
 ### 2.3 Validate where the artifact runs
 
 **The principle.** A check runs under some interpreter, some toolchain, some
@@ -79,22 +67,19 @@ runtime, some set of stubs. It proves something about that environment and
 nothing else. The consumer is the environment: the artifact must be validated
 where it will actually be used.
 
-**In practice.** A unit test on a stubbed service says the call shape is right;
-it does not say the real service accepts the result. A script run in a
-temporary directory says something about a tree that is not the tree being
-measured. A test run under a different interpreter does not speak for the
-interpreter the package declares.
-
-**How you show it.** The evidence names the environment it ran in, and where an
-environment differs from the consumer's, the report says so in its boundary
-section rather than in a footnote.
-
+**In practice.** A unit test on a stubbed service says the call shape is right,
+not that the real service accepts the result. A script run in a temporary
+directory says something about a tree that is not the tree being measured. A
+test run under a different interpreter does not speak for the interpreter the
+package declares.
+**How you show it.** The evidence names the environment it ran in, and where it
+differs from the consumer's, the report says so in its boundary section, not in
+a footnote.
 ## 3. The pieces that hold in every language
 
-Each piece is a set of rules with a named trap. The examples are Python because
-that is the language the first language Skill covered; the rules are not
-Python's, and the language Skill for the language in play has the rest.
-
+Each piece is a set of rules with a named trap. The examples are Python's, but
+the rules are not Python's: the language Skill for the language in play has the
+rest.
 ### 3.1 Boundaries and modules
 
 * A module has one reason to change. If you cannot name that reason in a
@@ -175,7 +160,6 @@ Python's, and the language Skill for the language in play has the rest.
 
 * Everything from the outside is untrusted — the file, the argument, the
   response, the environment variable.
-* Validate and convert at the boundary; inside, you may assume.
 * Encoding is explicit. Never rely on the platform default.
 * Newlines: read and write in binary when the bytes matter; otherwise normalise
   on read and write `\n`.
@@ -200,13 +184,8 @@ Python's, and the language Skill for the language in play has the rest.
 * Arrange, act, assert — in that order, and the assertion says what was
   expected.
 * A test that cannot fail is a liability; see §2.1.
-* Cover the boundaries: empty, one, many, negative, huge, unicode, malformed.
 * Assert on behaviour, not on wording — unless the wording *is* the contract,
   such as a command's output format. Then pin it and say so in the test.
-* No sleeps, no network, no dependence on the wall clock. Seed the randomness.
-* Test the public surface. A test that breaks on a private rename is a test of
-  the implementation, not of the behaviour.
-* Build the smallest fixture that exercises the behaviour.
 
 ### 3.10 Security and secrets
 
@@ -234,10 +213,6 @@ Python's, and the language Skill for the language in play has the rest.
 ### 3.12 Naming, comments and documentation
 
 * Names carry intent: `total_tokens`, not `n2`.
-* A comment explains why; the code says what.
-* A docstring says what the caller must know: the contract, the arguments, the
-  return value, the failure modes.
-* Delete commented-out code. It is a bug with a comment attached.
 * Keep the docstring true. A stale docstring is worse than a missing one.
 
 ## 4. The same piece in another stack
@@ -248,29 +223,24 @@ Skill gets one.
 
 **TypeScript and JavaScript.** `strict` on, and no escape hatch without a
 reason. `unknown` at a boundary, narrowed immediately; `any` is a hole. `===`,
-never `==`. A truthiness test treats `0` and `""` as absent — test explicitly.
-An `await` inside a `try` catches rejection; a promise that is never awaited
-does not. `Promise.allSettled` when partial failure is acceptable. The event
-loop blocks on synchronous work, so keep it off the hot path. `structuredClone`
-for a deep copy. `node:test` plus `node:assert` keeps the test surface free of
-dependencies. A formatter and a linter are the record, not a reviewer's taste.
+never `==`. **TypeScript and JavaScript.** The `swarm-craft-typescript` Skill
+carries these: §1 the surface, §2 typing, §5 iteration, §19 the common traps.
 
-**Go.** The error is the last return value; handle it or say why it is ignored.
-`fmt.Errorf("...: %w", err)` keeps the chain; `errors.Is` and `errors.As` test
-it. `context.Context` is the first parameter. A goroutine needs a way to stop.
-`defer` the unlock. `panic` belongs in `main` and in tests, nowhere else.
-`go test -race` in the pipeline. Table-driven tests.
+
+**Go.** The error is the last return value; handle it or say why it is
+ignored. **Go.** The `swarm-craft-go` Skill carries these: §1 the surface, §6
+errors, §11 concurrency, §12 testing, §19 the common traps.
+
 
 **Rust.** The borrow checker is a design tool: restructure before you clone.
-`Result` and `Option` instead of panics; `?` to propagate. `unwrap` and
-`expect` only where the invariant is stated in the message. No `unwrap` in a
-library. `clippy` and `rustfmt` are the check of record. Errors implement
-`std::error::Error`. `&str` until you need to own the value.
+**Rust.** The `swarm-craft-rust` Skill carries these: §1 the surface, §6
+errors and the Result type, §11 concurrency, §19 the common traps.
 
-**Java and Kotlin.** Nullability is the design tool: put it in the type.
-try-with-resources for every resource. No mutable static state. `equals` and
-`hashCode` travel together. Immutable value objects. JUnit 5, with assertions
-readable enough to name a failure.
+
+**Java and Kotlin.** The `swarm-craft-java` Skill carries these: §1 the
+surface, §6 errors, §11 concurrency, §12 testing, §18 security, §19 the common
+traps.
+
 
 **C#.** Nullable reference types on. `async` all the way down — never
 `.Result` or `.Wait()`. `using` for disposal. LINQ only where it stays
@@ -288,13 +258,8 @@ language. `printf` over `echo` for data. Never `rm -rf` a variable.
 
 ## 5. What this craft set does not cover
 
-* The **process** — how a lane works, what it reports, who decides. That is the
-  `swarm-engineering` skill.
-* The **host** — which surfaces exist here, which tools are live. That is the
-  prompt overlay (`~/.jcode/prompt-overlay.md`).
-* The **repository** — its conventions, its layout, its own documentation. Read
-  those before this Skill; they win where they disagree.
-* The **language** — the idioms of the language you are writing in. That is the
-  language Skill.
-* The **role** — how a Developer, a Tester and a Reviewer each apply the core.
-  That is the Skill named after the role.
+* The **process** — the `swarm-engineering` skill.
+* The **host** — the prompt overlay (`~/.jcode/prompt-overlay.md`).
+* The **repository** — its conventions and docs win where they disagree.
+* The **language** — the language Skill.
+* The **role** — the Skill named after the role.

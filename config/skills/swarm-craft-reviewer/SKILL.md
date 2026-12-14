@@ -11,13 +11,13 @@ in what order, and what its report has to carry. This Skill owns the **craft**
 of the review: how to read a change, what to look for in it, and what makes a
 finding worth a reader's time.
 
-The `swarm-craft-shared` Skill holds the core every lane uses — the three checks, the pieces that
-shape the code, and the other stacks. This Skill says how a Reviewer applies
-that core to somebody else's change.
+The `swarm-craft-shared` Skill holds the core every lane uses — the three
+checks, the pieces that shape the code, the other stacks. This Skill is how a
+Reviewer applies that core to somebody else's change.
 
-Everything here is a rule you can be shown to have followed or broken. If a
-piece cannot be checked, it is advice, not guidance — treat advice as optional
-and guidance as binding.
+Everything here is a rule you can be shown to have followed or broken. A piece
+that cannot be checked is advice, not guidance — treat advice as optional and
+guidance as binding.
 
 ## 2. Read the change as a claim
 
@@ -26,9 +26,9 @@ the attempt to break the claim, not an appreciation of the code.
 
 * Name the claim in one sentence, in the words the requirement used. If you
   cannot name it, you are reading the diff, not reviewing the change.
-* Separate the claim from the code that implements it. The claim can be right
-  while the code is clumsy, and the code can be elegant while the claim is
-  wrong. Each needs its own finding.
+*** Separate the claim from the code that implements it. The claim can be right
+  while the code is clumsy, and the code elegant while the claim is wrong; each
+  needs its own finding.
 * A change that does more than the claim names is a second change without a
   claim. Say so; do not review it as if it were part of the first.
 * Read the requirement, not the summary of the requirement. The summary is
@@ -54,13 +54,10 @@ What a reviewer looks for in the code itself:
 
 * A check that cannot fail (the `swarm-craft-shared` Skill §2.1) — the most common material
   finding.
-* A guard that can never be reached, so the condition it protects is untested.
 * An error path that loses the cause.
 * A boundary that leaks: a public function returning an internal type.
 * A dependency pointing the wrong way, or a module that changed for two
   reasons.
-* A measurement that cannot discriminate — a substring match where a call site
-  was meant.
 * Duplicated logic that will drift the first time one copy changes.
 * A test that pins wording while the behaviour moved.
 * A resource without a close, a lock without an unlock, a thread without a way

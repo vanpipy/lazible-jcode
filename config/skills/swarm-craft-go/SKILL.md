@@ -7,15 +7,12 @@ description: The Go pieces - the idioms, the version floors and the traps, one s
 
 ## 0. How to use this Skill
 
-The `swarm-engineering` skill owns the **process** — what a lane does, what it
-reports — and the `swarm-craft-shared` Skill owns the **shared pieces** that hold in every
-language. This Skill owns the **idioms**: the Go rules that are not generic, the
-version floors they carry, and the traps this language has shipped.
+This Skill owns the **idioms**: the Go rules that are not generic, the version
+floors, and the traps this language has shipped.
 
 Read the piece that matches what you are changing, before you change it. A
 brief names the piece: "read section 6 of the Go craft before you touch the
-error handling". Everything here is checkable — if a rule cannot be checked,
-treat it as advice rather than guidance.
+error handling".
 
 Go differs from the other languages in this craft set in ways that change the
 code, not the style: there is no exception, no null in the type system, no lazy
@@ -202,7 +199,7 @@ sequence, and no runtime that tracks a goroutine for you.
 
 ## 19. The common traps
 
-A checklist, not a style guide — each line is a bug that has shipped:
+AA checklist — each line is a bug that has shipped:
 
 * A nil interface holding a typed nil pointer: `i != nil` is true.
 * A goroutine blocked on a channel nobody closes.

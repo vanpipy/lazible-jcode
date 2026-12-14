@@ -6,15 +6,12 @@ description: The Python pieces - the idioms, the version floors and the traps, o
 
 ## 0. How to use this Skill
 
-The `swarm-engineering` skill owns the **process** — what a lane does, what it
-reports — and the `swarm-craft-shared` Skill owns the **shared pieces** that hold in every
-language. This Skill owns the **idioms**: the Python rules that are not generic,
-the version floors they carry, and the traps this language has shipped.
+This Skill owns the **idioms**: the Python rules that are not generic, the
+version floors, and the traps this language has shipped.
 
 Read the piece that matches what you are changing, before you change it. A
 brief names the piece: "read §6 of the Python craft before you touch the error
-handling". Everything here is checkable — if a rule cannot be checked, treat it
-as advice rather than guidance.
+handling".
 
 ## 1. The surface: layout, packaging, the version floor
 
@@ -201,7 +198,7 @@ as advice rather than guidance.
 
 ## 19. The common traps
 
-A checklist, not a style guide — each line is a bug that has shipped:
+AA checklist — each line is a bug that has shipped:
 
 * A mutable default argument.
 * A late-binding closure over a loop variable.
