@@ -64,7 +64,10 @@ nothing in jcode — the jcode tool registry is
 `crates/jcode-app-core/src/tool/mod.rs:450-666`, and it is a different list.
 This section is the map of that difference, so a reader can tell which of this
 repo's instructions still work. Every claim below carries a `file:line` in
-the jcode v1.8.0 tree (git `0cc049e7e`) or a changelog entry.
+the jcode v1.8.0 tree (git `0cc049e7e`) or a changelog entry. Those paths are
+relative to the jcode checkout, not to this repository: `crates/...` and
+`docs/...` are jcode's, and this repo's own files are `config/...`, `scripts/...`
+and `docs/native-capability-map.md`.
 
 ### The prompt layers, and where this repo's files land
 
@@ -456,8 +459,12 @@ measured rather than asserted. A rule-preservation tool compared every rule of
 the revision the pass started from against the rewrite and reported none gone
 on any of the three files, and a protected-content contract held 126 exact
 strings and heading references across the tiers. Both are in the file history
-at commit `39ce723`; neither is in the tree now, so this paragraph records
-what was measured rather than what you can rerun.
+at commit `39ce723`; neither is in the tree now. The rule tool cannot be
+rerun against the current tree — it needs the tree it was written for — but
+the contract can: `git show 39ce723:scripts/prompt-contract.json` returns the
+126 rows, and each row is a string or a heading that must still be present in
+the tier it names. The current tree passes all 126, so the paragraph below
+records a check you can repeat.
 
 What the pass removed was prose that repeated a rule stated beside it:
 explanations of a threshold that the threshold already makes plain, examples
@@ -1311,10 +1318,13 @@ The gates are in the file history at commit `39ce723`, not in the tree:
 | `scripts/inject-defect` | proof that the gates fail when they should: 7 of 7 injected defects caught, re-run at `39ce723` |
 | `scripts/rule-drop`, `rule-inventory`, `rule-repair`, `measure-rule-tools` | a rule lost by a rewrite, and the measurement of how well those tools detect one |
 
-The practical consequence is specific: **nothing in this repository can now
-fail because a prompt tier lost a rule.** The rules that survived the
-compression pass are held by the words on this page and by the files
-themselves. When a tier is edited, these are the parts to read first:
+The practical consequence is specific: **no gate in this repository can now
+fail because a prompt tier lost a rule**, because no gate is in the tree. The
+contract can still be replayed from the history — it is 126 rows, and the
+current tree passes all 126 — so a rule loss is catchable by whoever runs it.
+The rules that survived the compression pass are held by the words on this
+page and by the files themselves. When a tier is edited, these are the parts
+to read first:
 
 - the four thresholds, the read budget and the verification budget, in
   `config/prompt-overlay.md` sections 2.2.1, 2.2.2 and 2.2.5, and in
