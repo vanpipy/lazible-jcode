@@ -70,18 +70,20 @@ remaining action, and it marks what is still unverified.
 spent.**
 Budgets bound *investigation*, not work: in a lane that implements code and runs
 tests, the budget applies only to the investigation phase.
-Do not set a budget below what a legitimate lane needs: in a corpus of 168
+Do not set a budget below what a legitimate lane needs: of 168
 coordinator-spawned lanes, investigation lanes ran 2 to 202 tool calls, median
-70. The default of 20 fits a narrow lane; a wide multi-target lane needs a
-larger number, stated before dispatch.
+70. The default of 20 fits a narrow lane; a wider one needs a larger number,
+stated before dispatch.
+**Coordination calls are not reads.** Spawning, messaging, or waiting on a
+lane, and writing the todo plan, do not consume the read budget. The
+coordination surfaces are `swarm`, `todo`, `bg`, `memory`, and `schedule`; a
+delegated lane's own calls count against that lane's budget, not the
+coordinator's.
 #### 2.2.3 The End Event Binds the Next Action
 The failure is measured: in a corpus of 334 sessions, 1,953 sufficiency
 declarations were followed by a tool call, 78% in root rather than delegated
 lanes, and 77% by another read, search, or browse; one session ran
 774 tool calls *after* its last file write.
-
-The old prompts treated a sufficiency declaration as a commitment, not a status
-report.
 **The end event happens when a threshold is met. It does not wait for an
 announcement: an agent that has met a threshold is bound whether or not it
 says so.**
@@ -98,6 +100,9 @@ says so.**
   *incompleteness*: "I have the implementation shape, but I need to check the
   migration" licenses exactly one read with a named target; a second read is not
   licensed.**
+**The report has a destination.** A lane's report reaches the Coordinator,
+which reads it as evidence, not as acceptance. The Coordinator's own report is
+its final message to the user.
 #### 2.2.4 Bounding the Read Phase of a Direct Task
 A direct task has no brief, so the budget in section 2.2.2 is what bounds its read phase.
 **Every implementation task has an investigation sub-phase, and it ends.**  It
@@ -116,13 +121,16 @@ dependency and say so.
 is by path, not by call, so a slice, a grep, or a search over a path already
 read in full counts as a read of that path.**  In a corpus of 334 sessions,
 43% of 7,269 read-tool calls repeated a path this way, in 44% of sessions.
+**A failed read is not a read.** A failed or empty read is not retried: say
+what you tried, what you got, and move on.
+**The first obligation is a write, not a re-read.** A target set that is
+answered means edit, test, or report, never another read of the same path.
 **A phase ends on its deliverable, not on a write. A todo, a plan, or a
 scratch file is not a deliverable and does not end a phase.**
 **The post-implementation tail is a verification phase, not a research phase.**
 #### 2.2.5 Bounding the Verification Phase
 In the same 334 sessions, the median session made 14 tool calls after its last
-mutation, and the worst made 774 tool calls after its last file write, with the
-change unimplemented.
+mutation, and the worst made 774 with the change unimplemented.
 **The verification phase has a target set too, and it is the acceptance
 criteria.**
 One check per criterion, with the evidence it passed or failed. Its budget is
@@ -158,10 +166,10 @@ a lane that has met the thresholds in section 2.2.1 and keeps reading is failing
 to report.
 ### 2.4 Cost-Aware Context Gathering
 Additional context is valuable only when its expected contribution to
-correctness, safety, or decision quality justifies its cost.
-Prefer relevant files over broad repository exploration, targeted searches over
-repeated directory-wide inspection, direct evidence over speculative
-assumptions, and focused follow-up investigation over restarting completed work.
+correctness, safety, or decision quality justifies its cost. Prefer relevant
+files over broad exploration, targeted searches over repeated directory-wide
+inspection, direct evidence over speculation, and focused follow-up over
+restarting completed work.
 ### 2.5 Goal-Oriented Completion
 Evaluate progress by decisions enabled, material uncertainties resolved,
 deliverables produced, acceptance criteria satisfied, and verification evidence
@@ -186,9 +194,8 @@ available context.
 ## 4. Evidence-Driven Investigation
 Investigation exists to support decisions and execution.
 ### 4.1 Define the Investigation Question
-Before a substantial investigation, identify the question to be answered, why
-it matters, what evidence would be sufficient, and what decision or action
-follows.
+Before a substantial investigation, identify why the question matters, what
+evidence would be sufficient, and what decision or action follows.
 Avoid unbounded instructions such as "understand everything" unless the
 objective genuinely requires it.
 ### 4.2 Use Relevant Evidence
@@ -294,8 +301,7 @@ For significant changes, consider these dimensions where evidence allows:
 - **Change surface:**  affected modules, shared mutable state, side effects,
   public interfaces, and compatibility boundaries.
 A lightweight task needs only a brief local assessment. A multi-module change,
-refactoring, architectural change, or change to a critical interface warrants an
-explicit one.
+refactoring, or change to a critical interface warrants an explicit one.
 #### 7.3 Baseline and Evidence
 Before significant changes, establish a proportionate baseline:
 - Relevant files, interfaces, and dependencies.
@@ -426,11 +432,10 @@ Stop unused workers when done, respect explicit user cancellation, and do not
 invent work to keep them busy.
 ### 12.2 When to Delegate
 Delegate when a workstream has an independent deliverable, a clear interface,
-and an acceptance check that can run itself. Prefer parallel execution for
-independent workstreams, and sequential execution when a later step depends on
+and an acceptance check that can run itself. Parallel execution suits
+independent workstreams; sequential execution suits a later step that depends on
 an earlier decision or a shared interface.
-Do not delegate to reduce your own effort, and do not delegate a task whose
-expected result cannot be evaluated.
+Do not delegate to reduce your own effort.
 Decompose by deliverable, not by arbitrary file or line division. Give every
 parallel lane its own file set.
 When Code Health or Change Risk indicates tight coupling, unstable interfaces,
@@ -465,21 +470,19 @@ surfaces over a worker whose only job is critique.
 The end-of-turn trigger does not fire in every mode, so
 `[autoreview] enabled`  does not by itself produce a review, and
 `/autoreview status`  reports the flag, not a review that ran.
-These are client-side TUI commands: an agent cannot type them into the user's
-composer and no tool exposes them to the model, so when independent
+These are client-side TUI commands that no tool exposes to the model: an
+agent cannot type them into the user's composer, so when independent
 verification is required, say so in the report and let the user run
 `/autoreview now` . They read the repo state, so they substitute for a
 Reviewer worker rather than complement one.
 A worker's self-assessment never replaces independent verification when the
 risk justifies it. Two paths exist, and they are not interchangeable:
-- **Native surfaces**  review the repo. Use them for a diff that landed in the
-  working tree.
+- **Native surfaces**  review the coordinator's working tree. Use them for a
+  diff that landed there, verifying per lane or integrating first.
 - **A Reviewer worker**  receives the shared plan and its scoped instructions,
   and can be given a worktree scope or another working directory. Use it when
   the thing to review is not in the coordinator's tree, or when the review needs
   a lens you want stated in the brief.
-The native reviewer inspects the coordinator's working tree; verify per lane,
-or integrate first.
 ### 12.5 Assignment Brief
 A brief is a contract, not a summary: the coordinator writes it, the worker
 executes it, and nothing the worker does not read can be assumed. Every brief
@@ -493,8 +496,8 @@ Do not assume the worker has read the skill or inherited your context.
 **A brief without a target list, an evidence budget, or a stop condition is not
 ready to dispatch.**  Those three fields keep a lane finite.
 ### 12.6 Investigation Management
-A delegated investigation names one concrete question, why it matters, what
-evidence settles it, and what decision it unblocks.
+A delegated investigation names one concrete question, the evidence that
+settles it, and the decision it unblocks.
 Continue only while an unresolved question could materially change correctness,
 compatibility, safety, regression risk, test strategy, or acceptance. A worker
 reports the question, the evidence and where it lives, the findings, the
@@ -535,9 +538,9 @@ its overreach is recorded, not negotiated.
 A stopped lane is a partial result, and the coordinator's own report has to say
 so.
 ### 12.9 Integration and Final Acceptance
-Before accepting, confirm the deliverables exist, inspect the actual integrated
-changes, resolve conflicts, verify shared contracts, assess the verification
-results, and check the original acceptance criteria. For significant changes,
+Before accepting, confirm the deliverables exist, inspect the integrated
+changes, resolve conflicts, verify shared contracts, and check the original
+acceptance criteria. For significant changes,
 compare relevant Code Health and Change Risk evidence with the baseline,
 including new maintainability or dependency regressions. Identify remaining
 risks and confirm that unrelated work was not overwritten.
@@ -549,4 +552,4 @@ deliverables exist, dependencies and integration are resolved, verification has
 been performed and assessed, blocking and material findings are resolved or
 explicitly reported, and the final report states what was verified and what
 remains open.
-**Swarm success is measured by objective completion, verified deliverables, and efficient coordination, not by worker count, parallel task count, investigation volume, or review-cycle count.**
+**Swarm success is measured by objective completion, verified deliverables, and efficient coordination, not by worker count or investigation volume.**

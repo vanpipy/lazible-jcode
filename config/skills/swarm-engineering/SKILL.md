@@ -130,6 +130,15 @@ In a corpus of 334 sessions, 43% of 7,269 read-tool calls repeated a path this
 way, in 44% of sessions.
 Read a range when you need a range.
 
+**A failed read is not a read.** A read that fails, or that returns nothing,
+is not repeated: the lane states what it tried, what it got, and what it
+does next, and moves on. A lane that retries the same read is thrashing.
+
+**The first obligation is a write, not a re-read.** A lane that has read a
+path and has a design for the change edits it. Re-reading a file to find a
+fact that could have been written down is the treadmill: the design belongs
+in the requirement of record and in the brief, not in another read.
+
 #### 2.3.5 Bounding the Verification Phase
 
 The read phase ends when the target set is answered (2.3.1) and the end event
@@ -778,12 +787,13 @@ or waived with a recorded reason.
 ## 13. Requirement Handover
 
 Jcode has no separate requirements file. The requirement lives in the todo
-the worker takes; its `details` field is the only part handed to that
-worker.
+the worker takes; its `description` field is the only part handed to that
+worker. The field is named `description` in the todo tool: `details` is
+rejected.
 
 - The Coordinator writes the todo before dispatching: one per requirement, or
-  one whose `details` carries a block per requirement.
-- The `details` field carries the requirement, the observable check that
+  one whose `description` carries a block per requirement.
+- The `description` field carries the requirement, the observable check that
   proves it, and its source:
 
   ```
@@ -801,8 +811,8 @@ worker.
   the worker REPORTS THE CONFLICT and stops that requirement. It neither picks
   a winner nor invents the missing one. The requirement is `not demonstrated`
   until the conflict is resolved; the other requirements are unaffected.
-- A worker cites the requirement as `<todo id>`. A verdict without that
-  citation is `not demonstrated`.
+- A worker cites the requirement by the todo's `name`, the only identifier the
+  todo list shows. A verdict without that citation is `not demonstrated`.
 - A requirement whose todo cannot be read is `not demonstrated`, never `met`.
 - A todo is only authoritative over the behaviour it names. The Coordinator
   reconciles it with the repository's existing tests before it is written. A

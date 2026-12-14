@@ -25,6 +25,7 @@ scripts/install        ->  wires the two above
 | `scripts/install` | Copies config and skills into `~/.jcode` |
 | `scripts/uninstall` | Reverses install |
 | `scripts/common.sh` | Shared paths and helpers, sourced by both scripts |
+| `docs/native-capability-map.md` | What each `dsh-swarm-workflow` capability becomes in jcode, and what is dropped |
 | `.gitignore` | Keeps the live secrets out of git |
 
 `scripts/` holds the two installers and the helpers they share, and nothing
@@ -102,9 +103,9 @@ without losing policy:
 
 | Tier | Ceiling | Size now | Headroom | Why its bytes cost |
 | --- | --- | --- | --- | --- |
-| `config/swarm-prompt.md` | 6,000 | 5,959 | 41 | sent on every request in every session |
-| `config/prompt-overlay.md` | 33,500 | 33,180 | 320 | loaded once per session |
-| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 36,573 | 927 | loaded only when the Skill is activated |
+| `config/swarm-prompt.md` | 6,000 | 5,888 | 112 | sent on every request in every session |
+| `config/prompt-overlay.md` | 33,500 | 33,486 | 14 | loaded once per session |
+| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 37,225 | 275 | loaded only when the Skill is activated |
 
 The swarm prompt's ceiling is the strict one, because it is the only tier whose
 bytes are paid on every request, and the two always-on tiers sit close to
@@ -344,7 +345,7 @@ weigh 89,312 bytes together, and they are not always-on: a lane loads three of
 them, the core, the role, and the language in play.
 
 The pointer in the process Skill's section 10 costs 574 bytes. The Skill is
-now 36,573 bytes: above the 36,000-byte target it was held to, under the
+now 37,225 bytes: above the 36,000-byte target it was held to, under the
 37,500-byte ceiling the tier table records. The overshoot buys the pointer,
 and it is reported rather than trimmed out of policy.
 
@@ -480,13 +481,16 @@ a line, or a command and its output. A phase ends on its deliverable, not on a
 write. A todo, a plan, or a scratch file is not a deliverable and does not end a
 phase.
 
-Three limits follow from the target set:
+Five limits follow from the target set:
 
 - A named section, category, or file is the scope. Reading the whole
   specification because a section of it was named is scope expansion.
 - The second read of a path needs a reason and the third stops it. The count
   is by path, not by call, so a slice, a grep, or a search over a path already
-  read in full counts as a read of that path.
+  read in full counts as a read of that path. A failed or empty read is not
+  retried: the agent says what it tried, what it got, and moves on.
+- The first obligation after the target set is answered is a write, not a
+  re-read. Edit, test, or report.
 - The soft default is 45 tool calls before the first edit, scaled at 5 tool
   calls per target item, with a floor of 20 and a cap of 45. The budget is set
   before the work starts and does not change while it runs. A lane does not

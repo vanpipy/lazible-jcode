@@ -7,7 +7,7 @@ Model routing. Pass `model` for newly spawned workers, including assignment
 or `launch`. Pass `model: "inherit"` to force coordinator inheritance. Model
 selection does not change reused workers. Run `swarm list_models` for models
 and routes. `[agents] swarm_model` sets the spawn default, `model` one task.
-Reasoning effort comes from `[agents] swarm_effort` (default `low`).
+`[agents] swarm_effort` sets reasoning effort (default `low`).
 
 What to spawn workers for:
 
@@ -29,7 +29,7 @@ from `prompt` or `label`, so a spawn never loses its task.
 
 Bound every lane you spawn. Requirements belong to a todo lane, not chat
 text: write the todo before dispatching, put the requirement, its check, and
-its source in the todo's `details`, and have the brief name the todo, not
+its source in the todo's `description`, and have the brief name the todo, not
 restate the requirement. The swarm plan is a server-level object scoped to
 the swarm, not a file in the repo and not the todo list.
 
@@ -48,8 +48,8 @@ it is the contract:
 - **Dependencies.** What must land first.
 - **Report contract.** What it must report back, including failures.
 - **Target list.** The finite set the lane may read, each item a path and the
-  question that path answers, frozen when it is written; one logged change
-  counts against the budget.
+  question that path answers, frozen when written; one logged change counts
+  against the budget.
 - **Evidence budget.** The tool calls the lane may spend on its
   investigation: 20 tool calls, unless the brief says otherwise. One exception
   per phase, licensed before the budget is spent: one targeted read that
@@ -71,10 +71,9 @@ The next call is one of four: the implementation action the end event was about,
 a validation or test action, a plan or todo write when the task asked for one,
 or the report. It must not be another read, search, or browse of the same
 subject.
-Before its first read, the coordinator must state the finite set
-it needs and read only those. The target set is written before the first
-read and frozen when it is written. The second read of a path needs a reason
-and the third stops it.
+Before its first read, the coordinator states the finite set it needs and
+reads only those. The target set is frozen when it is written. The second
+read of a path needs a reason and the third stops it.
 The count is by path, not by call, so a slice, a grep, or a search over a path
 read in full counts as a read of that path. The read budget is a soft default
 of 45 tool calls, scaled at 5 tool calls per target item, floor 20, cap 45,
@@ -94,8 +93,7 @@ Enforcing the bound.
 
 - **Watch the lane, do not just wait for it.** `swarm list` shows each
   member's status and activity age. A `running` member with a fresh activity
-  age is working; one whose activity age grows while its targets are covered
-  is expanding scope.
+  age is working; a growing age over covered targets means scope expansion.
 - **Ask for the partial result first.** `swarm message` the lane: ask it to
   report what it has and mark the rest unverified, and say it must not open
   new targets.
@@ -104,7 +102,7 @@ Enforcing the bound.
 - **Use `swarm stop` when a lane has overrun its brief.** Stopping loses the
   unwritten remainder: it is the last step, not the first. Record in the todo
   row what was lost: the completed targets, the targets left unverified, and
-  the remainder is not covered. A stopped lane is a partial result, and the
+  the remainder not covered. A stopped lane is a partial result, and the
   report says so.
 - **Use `force` only for a session this coordinator did not spawn.** It
   refuses otherwise by design.
