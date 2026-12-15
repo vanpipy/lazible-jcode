@@ -8,22 +8,26 @@
 #   ./scripts/uninstall --yes            # skip the confirmation prompt
 #   ./scripts/uninstall --help           # show help
 #
+# The jcode home is $JCODE_HOME when that variable is set, and ~/.jcode
+# otherwise -- the rule jcode itself resolves its home by. Everything below
+# that says <jcode home> follows it.
+#
 # install manages exactly three things:
-#   - $HOME/.jcode/config.toml
-#   - $HOME/.jcode/skills/<name>/SKILL.md for each skill in config/skills/
+#   - <jcode home>/config.toml
+#   - <jcode home>/skills/<name>/SKILL.md for each skill in config/skills/
 #   - $XDG_STATE_HOME/lazible-jcode/state.json
 #
 # Default (--full off) removes only state.json.
 #
 # --full (requires --yes) also removes:
-#   - $HOME/.jcode/config.toml
-#   - $HOME/.jcode/skills/<name>/ for each name in config/skills/
+#   - <jcode home>/config.toml
+#   - <jcode home>/skills/<name>/ for each name in config/skills/
 #
 # Never removed:
 #   - $HOME/.local/bin/jcode       the binary. This repo never installed it.
 #   - $HOME/AGENTS.md              your personal global instructions
 #   - any skill not listed in config/skills/
-#   - anything else under ~/.jcode
+#   - anything else under the jcode home
 #
 # Note: config/skills/swarm-engineering is listed there, so --full removes it.
 # jcode does not ship that skill, so this repo is its only source. Run
@@ -76,7 +80,7 @@ done
 rm_safe() {
     local p="$1"
 
-    # Never delete from inside the repo. A symlinked ~/.jcode or skills
+    # Never delete from inside the repo. A symlinked jcode home or skills
     # directory would otherwise redirect "rm -rf" onto the repo's own
     # config and skill files, which is data loss, not an uninstall.
     #
@@ -154,7 +158,7 @@ main() {
     guard_repo_boundary
 
     if [[ $full -eq 1 ]]; then
-        echo "--full removes ~/.jcode/config.toml and every skill listed in"
+        echo "--full removes $JCODE_HOME_LABEL/config.toml and every skill listed in"
         echo "config/skills/. The jcode binary and ~/AGENTS.md stay."
         echo ""
         if ! confirm "continue?"; then

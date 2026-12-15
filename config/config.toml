@@ -153,10 +153,12 @@ swarm_spawn_mode = "inline"
 # recall goes through the Jev decision providers, not the sidecar.
 memory_sidecar_enabled = true
 # Jev recall. "auto" tries the providers in order (jcode subscription, then
-# OpenRouter, TypeSafe, AI/ML API) with no fallback after a failure; the
+# TypeSafe, OpenRouter, AI/ML API) with no fallback after a failure; the
 # threshold is finite in 0.8..=1.0.
 memory_jev_provider = "auto"
 memory_jev_threshold = 0.8
+# The live-worker cap in one swarm. 0 disables this configurable guard; the
+# absolute hard ceiling of 1,000 members still stands.
 swarm_max_concurrent_agents = 32
 
 [terminal]
@@ -235,10 +237,10 @@ prevent_sleep_while_streaming = true
 #
 # `enabled` only seeds the session flag, and the automatic end-of-turn trigger
 # lives in the TUI's local turn path. In v1.8.0 the trigger returns early when
-# the TUI is remote, and the product TUI is remote, so it does not fire there:
-# `enabled` is read and reported by `/autoreview status`, and `/autoreview now`
-# still launches a reviewer on demand. The trigger does fire in a local,
-# non-remote TUI.
+# the app is a wire-connected client, and the product TUI is one, so it does not
+# fire there: `enabled` is read and reported by `/autoreview status`, and
+# `/autoreview now` still launches a reviewer on demand. The trigger does fire
+# in a local TUI.
 # `jcode ambient run-visible` builds one, and the ambient runner spawns it when
 # `[ambient] visible = true`.
 # Set `enabled = false` to keep the session flag off.
@@ -249,7 +251,8 @@ enabled = true
 # what to do next, and only says stop when the intent has been carried through.
 #
 # Same caveat as [autoreview]: in v1.8.0 the automatic end-of-turn trigger
-# returns early in the product (remote) TUI, so it does not fire there.
+# returns early in the product TUI, which is a wire-connected client, so it does
+# not fire there.
 # `/autojudge now` still launches a judge on demand.
 enabled = true
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install : copy this config repo into ~/.jcode
+# install : copy this config repo into the jcode home
 #
 # Usage:
 #   ./scripts/install                 # install config (default)
@@ -9,16 +9,20 @@
 #
 # This repo is CONFIG ONLY. It never builds, patches or installs jcode.
 #
+# The jcode home is $JCODE_HOME when that variable is set, and ~/.jcode
+# otherwise -- the rule jcode itself resolves its home by. Everything below
+# that says <jcode home> follows it.
+#
 # What gets installed:
 #   1. preflight  : deps (bash / python3 3.11+), writable paths, no symlinked config
-#   2. config     : config/config.toml              -> ~/.jcode/config.toml
-#   3. skills     : config/skills/*/SKILL.md        -> ~/.jcode/skills/*/
+#   2. config     : config/config.toml              -> <jcode home>/config.toml
+#   3. skills     : config/skills/*/SKILL.md        -> <jcode home>/skills/*/
 #   4. verify     : 7 checks
 #   5. state      : ~/.local/state/lazible-jcode/state.json
 #
 # Not managed here:
 #   - the jcode binary (install it separately)
-#   - MCP servers (~/.jcode/mcp.json)
+#   - MCP servers (<jcode home>/mcp.json)
 #   - ~/AGENTS.md (yours to edit)
 #   - prompt-overlay.md and swarm-prompt.md. config/ holds a copy for review,
 #     install only checks it against live and never overwrites live.
@@ -128,10 +132,11 @@ phase_preflight() {
 
     # The repo boundary is checked FIRST, before anything is created.
     #
-    # Order matters here. The mkdir loop below would create ~/.jcode/skills
-    # and the state directory, and if either path is a symlink into the repo
-    # that mkdir would put a directory inside the repo before the refusal
-    # ever ran. Checking first means a refusal leaves the repo untouched.
+    # Order matters here. The mkdir loop below would create the jcode home's
+    # skills directory and the state directory, and if either path is a
+    # symlink into the repo that mkdir would put a directory inside the repo
+    # before the refusal ever ran. Checking first means a refusal leaves the
+    # repo untouched.
     #
     # The skills DIRECTORY is guarded as well as each skill's own directory.
     # The skill list alone would catch a redirected skill, but not a skills
@@ -157,7 +162,7 @@ phase_preflight() {
     fi
 
     local d
-    for d in "$HOME/.jcode" "$SKILLS_HOME" "$STATE_DIR"; do
+    for d in "$JCODE_HOME_DIR" "$SKILLS_HOME" "$STATE_DIR"; do
         # Check first, then create. Checking first means --dry-run and the
         # real run fail with the same message instead of the real run
         # failing later inside mkdir with a raw "File exists".
@@ -178,7 +183,7 @@ run_mkdir() {
 
 # The directory that would hold "$1", whether or not "$1" exists yet.
 #
-# Under --dry-run nothing is created, so a path like $HOME/.jcode may not
+# Under --dry-run nothing is created, so a path like the jcode home may not
 # exist at all. Writability then has to be judged by the nearest existing
 # ancestor, because that is the directory the real install would have to
 # create the path inside. Testing "$1" directly would fail on every clean
@@ -186,9 +191,9 @@ run_mkdir() {
 #
 # A symlink counts as existing even when its target does not: [[ -e ]]
 # follows symlinks and is false for a dangling one, which would let this
-# walk straight past a dangling ~/.jcode to an ancestor that looks writable.
-# The real install would then fail at "mkdir: File exists", so the preview
-# has to see it too.
+# walk straight past a dangling jcode home to an ancestor that looks
+# writable. The real install would then fail at "mkdir: File exists", so
+# the preview has to see it too.
 nearest_existing_ancestor() {
     local probe="$1"
     while [[ ! -e "$probe" && ! -L "$probe" ]]; do
@@ -265,7 +270,8 @@ phase_config() {
 # Phase 3: skills
 #
 # Repo skills are authoritative and rewritten every install, so a stale or
-# deleted copy under ~/.jcode/skills cannot silently drift.
+# deleted copy under the jcode home's skills directory cannot silently
+# drift.
 # ---------------------------------------------------------------------------
 
 phase_skills() {
@@ -338,7 +344,7 @@ phase_verify() {
     # This check is what reports it.
     #
     # The config checked here is the SHIPPED one -- the file this repo
-    # installs into ~/.jcode/config.toml, and the file the repo
+    # installs into <jcode home>/config.toml, and the file the repo
     # controls. A live config that has drifted away from it is already
     # reported by the comparison below.
     # find_removed_config_keys exits 0 when the config carries no removed
@@ -381,8 +387,8 @@ phase_verify() {
     cmp -s "$REPO/config/config.toml" "$JCODE_CONFIG"
     check "live config matches config/config.toml"
 
-    # Every repo skill must be present under ~/.jcode/skills, AND match
-    # the repo's copy.
+    # Every repo skill must be present under the jcode home's skills
+    # directory, AND match the repo's copy.
     #
     # The CONTENT comparison is not optional. The skills are rewritten on
     # every install, so a hand-edited copy under ~/.jcode/skills cannot
@@ -405,6 +411,9 @@ phase_verify() {
             drifted_skills+=("$name")
         fi
     done
+    # The check NAME keeps the ~/.jcode spelling it has always had, even
+    # when the home is redirected: the name is part of the output people
+    # read, while the paths it compares are the resolved ones.
     [[ ${#missing_skills[@]} -eq 0 ]]
     check "all repo skills installed under ~/.jcode/skills${missing_skills:+ (missing: ${missing_skills[*]})}"
 
@@ -417,7 +426,7 @@ phase_verify() {
     # single copy per file.
     local f drifted_prompts=()
     for f in "${LIVE_PROMPTS[@]}"; do
-        cmp -s "$REPO/config/$f" "$HOME/.jcode/$f" || drifted_prompts+=("$f")
+        cmp -s "$REPO/config/$f" "$JCODE_HOME_DIR/$f" || drifted_prompts+=("$f")
     done
     [[ ${#drifted_prompts[@]} -eq 0 ]]
     warn_check "prompt-overlay.md / swarm-prompt.md vs live${drifted_prompts:+ (differ: ${drifted_prompts[*]})}"
@@ -428,8 +437,8 @@ phase_verify() {
     echo "verify: $ok passed, $fail failed, $warn warning$([[ $warn -eq 1 ]] || echo s)"
     if [[ $warn -gt 0 ]]; then
         echo "note: prompt drift is not fixed by install. Copy the live file back:"
-        echo "  cp ~/.jcode/prompt-overlay.md $REPO/config/prompt-overlay.md"
-        echo "  cp ~/.jcode/swarm-prompt.md   $REPO/config/swarm-prompt.md"
+        echo "  cp $JCODE_HOME_LABEL/prompt-overlay.md $REPO/config/prompt-overlay.md"
+        echo "  cp $JCODE_HOME_LABEL/swarm-prompt.md   $REPO/config/swarm-prompt.md"
     fi
     # Under --check the question is "is anything wrong?", so drift is a
     # failure there even though it is only a warning during a real install.
@@ -540,7 +549,8 @@ main() {
     echo ""
 
     # --check is strictly read-only, so it skips preflight too: preflight
-    # creates ~/.jcode and the state dir, which would not be read-only.
+    # creates the jcode home and the state dir, which would not be
+    # read-only.
     if [[ $check_only -eq 1 ]]; then
         phase_verify
         exit 0

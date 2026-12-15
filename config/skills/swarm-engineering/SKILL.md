@@ -545,11 +545,16 @@ Workers follow the active Jcode version's real capabilities and tool
 restrictions.
 
 **What a worker actually gets.** A worker runs in its own runtime, with a
-**fresh tool registry**, on the **coordinator's model**, keeping the
-coordinator's **auth route**; **effort is not per-call**: `agents.swarm_effort`
-pins it. The `swarm` tool's real sub-commands are `message`, `list`, `status`,
-`stop` and `list_models`; Jcode v1.8.0 has no board, no task queue and no job
-list. See `prompt-overlay.md` `### 12.1 Mission and Ownership`.
+**fresh tool registry** plus the MCP tools for its working directory, on the
+**coordinator's model** unless `agents.swarm_model` sets another; the
+coordinator's provider and auth route carry over only for the coordinator's
+own model, and a spawn that would run a different model is refused. **Effort
+is not per-call**: `agents.swarm_effort` pins it, and unset is `low`. The
+`swarm` tool advertises twelve actions: `spawn`, `message`, `status`,
+`plan_status`, `list`, `summary`, `await_members`, `stop`, `resume`, `retry`,
+`list_models` and `list_swarms`. Jcode v1.8.0 has no shared board: the `todo`
+list is the requirement of record, `bg` is the job list and `schedule` holds
+the follow-ups. See `prompt-overlay.md` `### 12.1 Mission and Ownership`.
 
 ## 11. Coordinator Practice
 
@@ -603,9 +608,11 @@ recorded, not negotiated.
 
 `swarm stop` persists the session as closed and the transcript on disk keeps
 what the worker wrote, so a stopped lane is not a total loss; the unwritten
-remainder is lost, so stopping is last, not first. `swarm summary` reports a
-lane's recent tool calls; it takes a `target_session` and returns its last ten
-by default.
+remainder is lost, so stopping is last, not first. `swarm resume` continues a
+live session; it cannot revive a stopped one, because the server reports no
+live agent for that session and the lane needs a replacement spawn. `swarm
+summary` reports a lane's recent tool calls; it takes a `target_session` and
+returns its last ten by default.
 
 ## 12. Requirement Matching
 
@@ -634,8 +641,10 @@ acceptance until it is checked or waived with a reason. See section 5.6.
 ## 13. Requirement Handover
 
 Jcode has no separate requirements file. The requirement lives in the todo the
-worker takes; its `description` field is the only part handed to that worker.
-The field is named `description` in the todo tool: `details` is rejected.
+worker takes, and that worker receives the todo's whole lane brief: its
+status, its name and its description. The field is named `description` in the
+todo tool, where a named todo rejects `id`, `content` and `details`; the
+stored name behind `description` is `details`.
 
 - The Coordinator writes the todo before dispatching: one per requirement, or
   one whose `description` carries a block per requirement. The field carries
@@ -691,9 +700,10 @@ See `prompt-overlay.md` `### 12.4 Independent Verification`.
 
 `[autoreview] enabled` and `[autojudge] enabled` are the *default* for the
 session flag, nothing more. The automatic end-of-turn hook sits at the TUI's
-local turn path and bails out in remote mode, so in the product TUI the flag
-is set but no reviewer spawns. The local turn path is not dead code: `jcode
-ambient run-visible` builds a local app, so the trigger fires there.
+local turn path and bails out when the app is a wire-connected client, which
+the product TUI is, so there the flag is set but no reviewer spawns. The local
+turn path is not dead code: `jcode ambient run-visible` builds a local app, so
+the trigger fires there.
 
 Consequences for a Reviewer:
 - `/autoreview status` reporting "enabled" reports the flag, not evidence that

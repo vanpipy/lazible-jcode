@@ -1,11 +1,14 @@
 <!-- `swarm` tool description; override at ~/.jcode/swarm-prompt.md or ./.jcode/swarm-prompt.md. -->
 
 A worker inherits the coordinator's model unless `agents.swarm_model` sets
-another; a spawn's `model` overrides it; `"inherit"` or `"coordinator"` forces
-inheritance. The override keeps the coordinator's auth route; a spawn that
-runs another model is refused. Model selection never changes a reused
-worker. `swarm list_models` lists models and routes; `agents.swarm_effort` pins
-effort, not per call. Every worker gets a fresh tool registry.
+another; a spawn's `model` overrides it when `agents.swarm_model_selection` is
+on and the model is an exact `agents.swarm_model_allowlist` entry; `"inherit"`
+or `"coordinator"` forces inheritance. The coordinator's provider key and auth
+route carry over only for the coordinator's own model; another model brings
+its own provider. A spawn whose resolved model is not the requested one is
+refused. Model selection never changes a reused worker. `swarm list_models`
+lists models and routes; `agents.swarm_effort` pins effort, not per call, and
+unset effort is `low`. Every worker gets a fresh tool registry.
 
 Spawn modes: `spawn_mode` picks `visible`, `headless`, `inline` or `auto`.
 
@@ -40,8 +43,9 @@ lane that designs inside its window re-reads to remember it - the treadmill.
 The swarm plan is a server-level object, not a repo file or the todo list.
 
 Swarm bounds: `agents.swarm_max_concurrent_agents` caps live workers
-(default 32, `0` unbounded). The stall guard: `agents.swarm_stall_after_secs`
-(600), `agents.swarm_stall_nudge` (off).
+(default 32; `0` disables that cap, and the hard 1,000-member ceiling still
+stands). The stall guard: `agents.swarm_stall_after_secs` (600),
+`agents.swarm_stall_nudge` (off).
 
 **An open todo brings the model back.** jcode v1.8.0 re-enters the model on
 every turn while a todo stays open and actionable: "Keep working on them." A

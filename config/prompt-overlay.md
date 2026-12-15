@@ -404,8 +404,9 @@ it affects a declared acceptance criterion.**
 ### 12.7 Parallelism, Waiting, and Recovery
 Never poll with sleeps. Use `swarm await_members` to wait for workers.
 One swarm holds at most `agents.swarm_max_concurrent_agents` live workers
-(default 32, `0` unbounded), and a spawn past the cap is refused;
-`swarm-prompt.md` carries the bounds and the stall guard.
+(default 32; `0` disables that cap, and the hard 1,000-member ceiling still
+stands), and a spawn past the cap is refused; `swarm-prompt.md` carries the
+bounds and the stall guard.
 The swarm is optimistic by default, with no locks: two conflicting agents
 resolve it directly, by DM to each other, not through the coordinator.
 Not every delegated step needs a worker: a long build or test run belongs to

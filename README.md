@@ -17,6 +17,10 @@ config/skills/*/       ->  ~/.jcode/skills/*/              authoritative
 scripts/install        ->  wires the two above
 ```
 
+Those targets follow the jcode home: `~/.jcode` by default, and
+`<jcode home>` when `JCODE_HOME` is set, which is the rule jcode itself
+resolves its home by (`crates/jcode-storage/src/lib.rs:164-171`).
+
 ## Layout
 
 | Path | What it is |
@@ -44,9 +48,9 @@ run. It is **not tracked**: `.gitignore` excludes it, because a live MCP
 config can carry a bearer token. Nothing in this repo deploys it either. Copy
 it to `~/.jcode/mcp.json` yourself if you want those servers live;
 `config/mcp.example.json` is the tracked, placeholder-shaped version of the
-same file. That `~/.jcode/mcp.json` location is the one this repo recorded
-against jcode v0.99.1 — a historical path, not re-verified against the
-v1.8.0 tree — so check it against your own jcode before you rely on it.
+same file. That `~/.jcode/mcp.json` location is confirmed against v1.8.0:
+jcode loads its own global MCP config from `<jcode home>/mcp.json`
+(`crates/jcode-base/src/mcp/protocol.rs:723-731`).
 
 ## Where this repo diverges from the shared lineage
 
@@ -85,12 +89,13 @@ jcode v1.8.0 assembles the system prompt from ordered layers joined with
 | 7 | Memory + active skill | in-memory memory prompt, `# Active Skill`, skills list; dynamic, not cached (`crates/jcode-base/src/prompt.rs:433-447`, `:571-575`) |
 
 Two consequences for this repo. Layer 5 is `~/.jcode/prompt-overlay.md`,
-which is exactly where this repo installs its overlay, so the file lands in
-the right layer rather than beside it. And the swarm routing prompt is **not**
-one of these layers: it is its own file, `.jcode/swarm-prompt.md`, editable
-in the TUI with `/swarm-prompt`, and new agents load it immediately while
-running agents keep their captured copy
-(`docs/SYSTEM_PROMPT_CONFIG.md:51-54`).
+which is where jcode reads the overlay from, so a copy placed there lands in
+the right layer rather than beside it — `scripts/install` does not write that
+file, because the live copy is the user's to edit (see
+[Install](#install)). And the swarm routing prompt is **not** one of
+these layers: it is its own file, `.jcode/swarm-prompt.md`, editable in the
+TUI with `/swarm-prompt`, and new agents load it immediately while running
+agents keep their captured copy (`docs/SYSTEM_PROMPT_CONFIG.md:51-54`).
 
 Prompt edits take effect for **new sessions only** — a running session keeps
 the prompt it captured (`docs/SYSTEM_PROMPT_CONFIG.md:47-48`). `~/.jcode`
@@ -158,14 +163,23 @@ What a worker gets, and what it does not:
 - the coordinator's **model**, unless `agents.swarm_model` overrides it
   (`crates/jcode-config-types/src/lib.rs:601`;
   `crates/jcode-app-core/src/server/comm_session.rs:395-405`); an override
-  keeps the coordinator's auth route, and the spawn is refused if the worker
-  would run a different model
+  keeps the coordinator's provider key and auth route only when the worker
+  runs the coordinator's own model — a different model brings its own
+  provider
+  (`crates/jcode-app-core/src/server/spawn_model_selection.rs:144-175`) — and
+  the spawn is refused if the worker would run a different model than the one
+  asked for
   (`crates/jcode-app-core/src/server/headless.rs:115-124`, `:152-162`);
 - **effort pinned** by `agents.swarm_effort`, not selectable per call
   (`crates/jcode-app-core/src/server/comm_session.rs:342-347`, `:406-409`);
-- a slot under `agents.swarm_max_concurrent_agents` — default 32, `0` means
-  unbounded (`crates/jcode-config-types/src/lib.rs:664-665`), enforced per
-  swarm under an admission lock
+  unset effort is `low`
+  (`crates/jcode-app-core/src/server/spawn_policy.rs:15-20`);
+- a slot under `agents.swarm_max_concurrent_agents` — default 32, and `0`
+  disables that configurable guard rather than removing the limit: the hard
+  1,000-member ceiling still stands
+  (`crates/jcode-config-types/src/lib.rs:664-665`;
+  `crates/jcode-swarm-core/src/lib.rs:50`), enforced per swarm under an
+  admission lock
   (`crates/jcode-app-core/src/server/comm_session.rs:707-729`). The error
   names the key: *"Swarm live-agent limit reached (max {limit}, configured by
   agents.swarm_max_concurrent_agents)…"*
@@ -174,12 +188,16 @@ What a worker gets, and what it does not:
   `agents.swarm_stall_nudge` (off by default)
   (`crates/jcode-config-types/src/lib.rs:672-677`).
 
-The `swarm` tool's own sub-commands are `message` (aliases `send`, `msg`,
-`send_message`, `dm`, `dm_session`, `direct_message`, `whisper`), `status`,
-`list` (aliases `agents`, `members`, `list_agents`, `list_members`, `roster`),
-`stop` (aliases `kill`, `terminate`) and `list_models` (aliases `models`,
-`model_list`, `list_model`, `list_providers`, `list_routes`)
-(`crates/jcode-app-core/src/tool/communicate.rs:502-511`, `:638-649`). A
+The `swarm` tool advertises twelve actions: `spawn`, `message`, `status`,
+`plan_status`, `list`, `summary`, `await_members`, `stop`, `resume`, `retry`,
+`list_models` and `list_swarms`
+(`crates/jcode-app-core/src/tool/communicate.rs:500-513`). The aliased ones
+are `message` (aliases `send`, `msg`, `send_message`, `dm`, `dm_session`,
+`direct_message`, `whisper`), `list` (aliases `agents`, `members`,
+`list_agents`, `list_members`, `roster`), `stop` (aliases `kill`, `terminate`)
+and `list_models` (aliases `models`, `model_list`, `list_model`,
+`list_providers`, `list_routes`)
+(`crates/jcode-app-core/src/tool/communicate.rs:638-649`). A
 per-call `spawn_mode` overrides the configured mode
 (`crates/jcode-app-core/src/tool/communicate.rs:728-730`).
 
@@ -190,9 +208,11 @@ no generative reranker, no consensus sidecar and no old-pipeline fallback**
 (`docs/MEMORY_ARCHITECTURE.md:5-30`); the `embeddings` Cargo feature is
 opt-in, for benchmarks only. The live backends are decision providers —
 OpenRouter, TypeSafe, AI/ML API, and the jcode subscription through a
-trusted gateway `/v1/decisions` — auto-ordered jcode → OpenRouter → TypeSafe
+trusted gateway `/v1/decisions` — auto-ordered jcode → TypeSafe → OpenRouter
 → AI/ML API, with no fallback after a failure
-(`docs/MEMORY_ARCHITECTURE.md:33-59`) and a threshold finite in `0.8..=1.0`.
+(`crates/jcode-base/src/jev/route_resolution.rs:18-43`) and a threshold
+finite in `0.8..=1.0`. The architecture note lists OpenRouter before TypeSafe
+(`docs/MEMORY_ARCHITECTURE.md:53-55`); the code is the authority.
 
 The keys are `agents.memory_jev_provider` (default `"auto"`),
 `agents.memory_jev_threshold` (default `0.8`) and `agents.memory_jev_model`
@@ -281,7 +301,7 @@ the model is iterating; gate exhaustion only trips when the gate itself stops
 moving."
 
 The TUI path is the local one (`crates/jcode-tui/src/tui/app/input.rs:1487-1525`);
-the product TUI runs remote, so the daemon's loop does it
+the product TUI is a wire-connected client, so the daemon's loop does it
 (`crates/jcode-app-core/src/server/runtime_ssh_loops.rs:680-700`, armed from
 `features.auto_poke` at `:687`, with the comment "Actionable todos can continue
 indefinitely." at `:688`). The flag is on by default
@@ -393,9 +413,9 @@ without losing policy:
 
 | Tier | Ceiling | Size now | Headroom | Why its bytes cost |
 | --- | --- | --- | --- | --- |
-| `config/swarm-prompt.md` | 7,000 | 5,754 | 1,246 | sent on every request in every session |
-| `config/prompt-overlay.md` | 34,500 | 28,202 | 6,298 | loaded once per session |
-| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 30,806 | 6,694 | loaded only when the Skill is activated |
+| `config/swarm-prompt.md` | 7,000 | 6,049 | 951 | sent on every request in every session |
+| `config/prompt-overlay.md` | 34,500 | 28,258 | 6,242 | loaded once per session |
+| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 31,514 | 5,986 | loaded only when the Skill is activated |
 
 The swarm prompt's ceiling is the strict one, because it is the only tier whose
 bytes are paid on every request, and the two always-on tiers sit close to
@@ -434,9 +454,9 @@ overlay, 960 in the Skill — so the ceilings held while the policy grew.
 
 The three ceilings were not re-measured a fourth time, for the compression
 round, and that is the point of that round too: it took restatement out of the
-tiers without moving a rule. The files now weigh 5,754, 28,202 and 30,806
+tiers without moving a rule. The files now weigh 6,049, 28,258 and 31,514
 bytes, and the headroom under the same 7,000, 34,500 and 37,500 ceilings is
-1,246, 6,298 and 6,694 bytes. The ceiling is a budget and not a ratchet: it
+951, 6,242 and 5,986 bytes. The ceiling is a budget and not a ratchet: it
 says what a tier may carry, and a round that gives bytes back does not lower
 what the tier is allowed to carry later. A ceiling re-derived from the
 smaller files would be the change detector this file warns against — it could
@@ -690,8 +710,8 @@ the next 500 bytes, on the same rule the three tiers use. The nine Skills
 weigh 84,652 bytes together, and they are not always-on: a lane loads three of
 them, the core, the role, and the language in play.
 
-The pointer in the process Skill's section 10 costs 444 bytes. The Skill is
-now 30,806 bytes: under the 36,000-byte target it was held above, and under
+The pointer in the process Skill's section 10 costs 825 bytes. The Skill is
+now 31,514 bytes: under the 36,000-byte target it was held above, and under
 the 37,500-byte ceiling the tier table records. The compression pass brought
 the Skill back under that target, and the pointer is paid for out of the
 space the pass gave back.
@@ -946,12 +966,13 @@ review that does not arrive.
 
 `enabled` seeds the session flag and nothing else. The automatic end-of-turn
 trigger is `maybe_trigger_autoreview_local`, and its judge twin
-`maybe_trigger_autojudge_local` — and **both return early when the app is in
-remote mode** (`crates/jcode-tui/src/tui/app/commands_review.rs:937-938` and
-`:950-951`). They are called at the end of the **local** turn path
+`maybe_trigger_autojudge_local` — and **both return early when the app is a
+wire-connected client**
+(`crates/jcode-tui/src/tui/app/commands_review.rs:937-938` and `:950-951`).
+They are called at the end of the **local** turn path
 (`crates/jcode-tui/src/tui/app/turn.rs:1658-1659`) and launch a headed
 reviewer window (`crates/jcode-tui/src/tui/app/commands_review.rs:850-857`).
-The product TUI is the remote one, so the trigger never fires in the product
+The product TUI is such a client, so the trigger never fires in the product
 TUI. The result:
 
 | Surface | What actually happens on v1.8.0 |
@@ -979,7 +1000,8 @@ the requested root session, and the session flags stayed unset; in the TUI,
 `/autoreview status` reported enabled while normal turns, turns after
 tracked-file changes, and a turn after an explicit `/autoreview on` all
 produced no review or judge child session. Confirmed in the v1.8.0 source,
-where the trigger checks `app.is_remote` and returns before launching
+where the trigger checks `app.is_remote`, the flag that marks a
+wire-connected client, and returns before launching
 (`crates/jcode-tui/src/tui/app/commands_review.rs:937-938`, `:950-951`) — the
 same conclusion the historical v0.99.1 source gave.
 
@@ -992,7 +1014,8 @@ reads those two fields: they are declared at
 and read nowhere else.
 
 The local turn path is not dead code. `jcode ambient run-visible` builds a
-local, non-remote app, so the end-of-turn trigger does fire there. The ambient
+local app, not a wire-connected client, so the end-of-turn trigger does fire
+there. The ambient
 runner spawns that command when `[ambient] visible = true`
 (`crates/jcode-app-core/src/ambient/runner.rs:1091`); a `visible = false`
 cycle runs headless in-process
@@ -1203,35 +1226,41 @@ a repo without it installs cleanly and records an empty skill list.
 ## Not managed here
 
 - the jcode binary, install it separately
-- MCP servers, they live in `~/.jcode/mcp.json` — a historical v0.99.1 path
+- MCP servers, they live in `~/.jcode/mcp.json`
 - `~/AGENTS.md`, yours to edit
 - everything else under `~/.jcode`, including runtime state and goal history
 
 Every one of those is something the scripts never write and never remove.
-The paths are the ones this repo recorded against jcode v0.99.1 — a historical
-record, not a path-by-path re-verification against v1.8.0:
-`~/.jcode/sessions/`, `~/.jcode/goals/global/`, `~/.jcode/servers.json`,
-`~/.jcode/mcp.json`, `~/.local/bin/jcode`, `~/AGENTS.md`, and a skill
-directory this repo does not own. The jcode-side paths that *are* confirmed
-for v1.8.0 are the home itself, `~/.jcode`, which `JCODE_HOME` moves
+The paths are now confirmed one by one against the v1.8.0 tree. The home
+itself is `~/.jcode`, which `JCODE_HOME` moves
 (`docs/SYSTEM_PROMPT_CONFIG.md:30`;
-`crates/jcode-storage/src/lib.rs:164-169`), the global `~/AGENTS.md`
-(`crates/jcode-base/src/prompt.rs:407-411`), the skills root
-`~/.jcode/skills` (`crates/jcode-base/src/skill.rs:291-296`) and the config
-file `~/.jcode/config.toml` (`crates/jcode-base/src/config.rs:619`). A suite
+`crates/jcode-storage/src/lib.rs:164-169`); the global `~/AGENTS.md`
+(`crates/jcode-base/src/prompt.rs:977-980`); the skills root
+`~/.jcode/skills` (`crates/jcode-base/src/skill.rs:291-296`); the config
+file `~/.jcode/config.toml`
+(`crates/jcode-base/src/config/config_file.rs:24-27`); the sessions
+directory `~/.jcode/sessions/`
+(`crates/jcode-app-core/src/server/runtime_ssh_sessions.rs:29`); the global
+goal directory `~/.jcode/goals/global/`
+(`crates/jcode-base/src/goal.rs:526-527`); the running-server registry
+`~/.jcode/servers.json` (`crates/jcode-base/src/registry.rs:5`); and the
+global MCP config `~/.jcode/mcp.json`
+(`crates/jcode-base/src/mcp/protocol.rs:723-731`). `~/.local/bin/jcode` is
+the launcher path on Unix only — Windows installs to
+`%LOCALAPPDATA%\jcode\bin`
+(`crates/jcode-build-support/src/paths.rs:378-404`). A skill directory this
+repo does not own is left alone. A suite
 that used to plant one artifact per category and assert that both the install
 and `uninstall --full` left every one of them byte-identical is in the file
 history at commit `39ce723`.
 
 `~/.jcode/servers.json` is not the MCP config, despite the file name
-being adjacent to it. On v0.99.1 — a historical observation, not re-verified
-against the v1.8.0 tree — it is the registry of *running* jcode servers, one
+being adjacent to it. It is the registry of *running* jcode servers, one
 entry per server with its socket path, pid and git hash
 (`crates/jcode-base/src/registry.rs:5`). The MCP server list is
-`~/.jcode/mcp.json`, which jcode read as its own global MCP config on
-v0.99.1 — a historical observation, not re-verified against the v1.8.0 tree
-(`crates/jcode-base/src/mcp/protocol.rs:725`). Neither file is touched here,
-and this repo does not claim where v1.8.0 keeps either one.
+`~/.jcode/mcp.json`, which jcode reads as its own global MCP config
+(`crates/jcode-base/src/mcp/protocol.rs:723-731`). Neither file is touched
+here.
 
 Earlier versions of this repo installed helper CLIs to `~/.local/bin` and
 orchestrator prompts to `~/.local/share/jcode-orchestrate/`. This repo no

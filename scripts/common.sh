@@ -24,10 +24,38 @@ SCRIPT_NAME="$(basename "$0")"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-JCODE_CONFIG="$HOME/.jcode/config.toml"
-SKILLS_HOME="$HOME/.jcode/skills"
+# The jcode home, resolved once, the way jcode resolves it.
+#
+# jcode reads JCODE_HOME verbatim when that variable is set, and falls back
+# to $HOME/.jcode otherwise (crates/jcode-storage/src/lib.rs:164-171). The
+# config file is <jcode home>/config.toml
+# (crates/jcode-base/src/config/config_file.rs:26) and the skills root is
+# <jcode home>/skills (crates/jcode-base/src/skill.rs:290-296).
+#
+# Every path below is derived from this one value, so the install lands
+# where jcode reads. With the paths hard-coded to $HOME/.jcode, a user who
+# sets JCODE_HOME gets a config and a set of skills that jcode never looks
+# at, and the install silently does nothing useful.
+#
+# An EMPTY JCODE_HOME counts as unset: jcode would take it as an empty
+# relative path, and the install must not write into whatever directory the
+# script happens to run in.
+JCODE_HOME_DIR="${JCODE_HOME:-$HOME/.jcode}"
+JCODE_CONFIG="$JCODE_HOME_DIR/config.toml"
+SKILLS_HOME="$JCODE_HOME_DIR/skills"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/lazible-jcode"
 STATE_FILE="$STATE_DIR/state.json"
+
+# How the jcode home is spelled in a message the reader will copy.
+#
+# The default home has always been printed as ~/.jcode, and that is what the
+# scripts still say. A redirected home has no tilde form, so its real path is
+# printed instead.
+if [[ -z "${JCODE_HOME:-}" ]]; then
+    JCODE_HOME_LABEL="~/.jcode"
+else
+    JCODE_HOME_LABEL="$JCODE_HOME_DIR"
+fi
 
 # Config keys jcode v1.8.0 removed.
 #
@@ -102,6 +130,12 @@ usage() {
     # Print the leading comment block of the entry script, whatever length
     # it happens to be. $0 is install or uninstall, never common.sh.
     awk 'NR==1 {next} /^#/ {sub(/^# ?/, ""); print; next} NR>1 {exit}' "$0"
+    # The header names the default home. A redirected home is not the
+    # default, so it is named here.
+    if [[ -n "${JCODE_HOME:-}" ]]; then
+        echo ""
+        echo "jcode home: $JCODE_HOME_DIR (JCODE_HOME is set)"
+    fi
     exit 0
 }
 
@@ -113,8 +147,8 @@ err() { echo "[$SCRIPT_NAME] ERR: $*" >&2; }
 #
 # The repo holds the source of truth. Neither script may write into it or
 # delete from it, because a symlink in the way would turn a normal install
-# into a repo corruption. The check resolves the path first, so a symlinked
-# ~/.jcode pointing back at the repo is caught too.
+# into a repo corruption. The check resolves the path first, so a jcode home
+# symlinked back at the repo is caught too.
 #
 # readlink -m is used rather than -f: -f fails outright when a parent
 # component does not exist, and the paths checked here routinely do not exist
@@ -154,7 +188,7 @@ guard_outside_repo() {
 #
 # CHECK 1: the path itself resolves inside the repo.
 #
-#   ~/.jcode/skills/swarm-engineering -> <repo>/config/skills/swarm-engineering
+#   <jcode home>/skills/swarm-engineering -> <repo>/config/skills/swarm-engineering
 #
 # The target resolves into the repo. rm -rf on that path removes the
 # SYMLINK and not the repo's directory, so no harm happens, but the
@@ -163,7 +197,7 @@ guard_outside_repo() {
 # CHECK 2: the ENTRY lives inside the repo, even though the path points
 # out of it.
 #
-#   ~/.jcode/skills              -> <repo>/config/skills
+#   <jcode home>/skills          -> <repo>/config/skills
 #   <repo>/config/skills/<skill> -> a directory OUTSIDE the repo
 #
 # The skill target $SKILLS_HOME/<skill> resolves to a directory outside
