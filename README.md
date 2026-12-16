@@ -52,6 +52,62 @@ same file. That `~/.jcode/mcp.json` location is confirmed against v1.8.0:
 jcode loads its own global MCP config from `<jcode home>/mcp.json`
 (`crates/jcode-base/src/mcp/protocol.rs:723-731`).
 
+## The configuration file
+
+`config/config.toml` is the live jcode config, and this repository keeps it
+as the source: `scripts/install` copies it to the jcode home (`JCODE_HOME`
+when that is set, `~/.jcode` otherwise), so the file in the repository is the
+file that runs. Every key in it exists in the jcode v1.8.0 schema, and the
+repository's own check says so: `NO UNKNOWN KEYS` (see
+[Verification](#verification)).
+
+The rule the file follows: **pin what this repository's docs and prompts
+talk about, plus what a reader of the file must know exists; leave the rest
+unset.** An unset `Option` field is `None`, while `""` is `Some("")`, so an
+empty string is not a way of saying "unset". jcode's own default file
+(`crates/jcode-base/src/config/default_file.rs`) is the model: every key
+written there carries the reason it is written.
+
+The keys this round added:
+
+| key | value | why it is pinned |
+| --- | --- | --- |
+| `features.todo_gate_digest` | `false` | the gate continuations stay off, so the incomplete-todo pump is the only host continuation in play |
+| `features.todo_gate_diagnostics` | `false` | it only displays which disabled gates would have fired |
+| `tools.browser_handoff` | `false` | the browser tools stay direct |
+| `tools.auto_background_timeout_ms` | `3000` | a tool call that runs longer hands off to `bg` |
+| `tools.mcp_tools` | `"auto"` | the MCP exposure mode the tiers name |
+| `tools.mcp_tools_token_threshold` | `8000` | ignored by v1.8.0, pinned so the file matches jcode's own |
+| `tools.codemode` | `true` | the sandbox tool the tiers name |
+| `keybindings.auto_poke_toggle` | `"ctrl+p"` | the pump's switch, next to `/poke off` |
+| `agents.swarm_model_selection` | `false` | a spawn's `model` is off by default |
+| `agents.swarm_model_allowlist` | `[]` | no model may be named per call |
+| `agents.swarm_root_effort` | `"low"` | jcode's own default file writes it, and unset means the same |
+| `agents.swarm_stall_after_secs` | `600` | the stall guard the tiers name |
+| `agents.swarm_stall_nudge` | `false` | the nudge stays off |
+| `server.wake_mode` | `"internal"` | the daemon runs the wake for ambient, await and stall |
+| `selfdev.maintainer` | `false` | the maintainer workflow stays off |
+
+Two tables were **removed**, and the reason is jcode's own: an empty map is
+not written, because a bare `[display.colors]` header invites a second one
+to be appended by hand, and TOML rejects the duplicate, which makes the
+whole file unreadable
+(`crates/jcode-config-types/src/display.rs:113-115`). `[display.colors]`
+and `[providers]` are gone from the shipped file; the user writes
+`[providers.<name>]` for a named provider and `[display.colors]` for the
+palette, and the shipped file no longer sits there waiting for the second
+header.
+
+`[terminal]` and `[hooks]` are now header-plus-commented-examples blocks,
+the shape jcode's own default file uses
+(`crates/jcode-base/src/config/default_file.rs:711-751`, `:774-800`): the
+keys are there to be read, not to be set. The hooks block names all eight
+hook commands of v1.8.0 (`pre_tool_transform`, `turn_start`, `turn_end`,
+`session_start`, `session_end`, `pre_tool`, `post_tool`,
+`post_tool_feedback`), their dispatch styles and their env overrides, and
+sets none of them. See
+[Hooks are live, and `pre_tool` can veto](#hooks-are-live-and-pre_tool-can-veto).
+
 ## Where this repo diverges from the shared lineage
 
 This repo came out of the same policy lineage as the DSH `swarm-workflow`
@@ -138,6 +194,27 @@ The half that matters for a port from another host is the list of what
 So a requirement of record lives in the `todo` tool's lanes: jcode has no
 board to put it on — the registry's `base_tools()`
 (`crates/jcode-app-core/src/tool/mod.rs:450-574`) has no board entry.
+
+Three tools in the registry are easy to miss, because one of them is not
+model-visible at all. `load_tools` is added only when a tool has been
+deferred, and its description names the deferred ones
+(`crates/jcode-app-core/src/tool/load_tools.rs:16`, `:43-50`, `:51-80`),
+which is why a tool missing from the registry is deferred rather than
+absent. `codemode` runs sandboxed JavaScript to chain, filter or
+parallelize tool calls, MCP tools included, and it is registered only when
+the runtime is available and `tools.codemode` is on
+(`crates/jcode-app-core/src/tool/codemode.rs:76`,
+`crates/jcode-app-core/src/tool/mod.rs:611-615`). The MCP tools themselves
+reach the model by `tools.mcp_tools`: `auto` never changes the cached tool
+list when a server connects late, so the provider's prompt cache survives
+(`crates/jcode-base/src/config.rs:729-747`, `:795-802`).
+
+Three more commands are the user's, not the agent's: `/loop` repeats the
+current task on a schedule, `/overnight` runs a supervised overnight
+coordinator (`crates/jcode-tui/src/tui/app/state_ui_input_helpers.rs:158-159`),
+and `/colors` lists the display roles
+(`crates/jcode-config-types/src/display.rs:110-111`). Work that must outlive
+the turn is scheduled with `schedule` or handed to `bg`.
 
 ### Swarm spawn modes, and what a worker inherits
 
@@ -414,8 +491,8 @@ without losing policy:
 | Tier | Ceiling | Size now | Headroom | Why its bytes cost |
 | --- | --- | --- | --- | --- |
 | `config/swarm-prompt.md` | 7,000 | 6,049 | 951 | sent on every request in every session |
-| `config/prompt-overlay.md` | 34,500 | 28,258 | 6,242 | loaded once per session |
-| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 31,514 | 5,986 | loaded only when the Skill is activated |
+| `config/prompt-overlay.md` | 34,500 | 28,544 | 5,956 | loaded once per session |
+| `config/skills/swarm-engineering/SKILL.md` | 37,500 | 31,685 | 5,815 | loaded only when the Skill is activated |
 
 The swarm prompt's ceiling is the strict one, because it is the only tier whose
 bytes are paid on every request, and the two always-on tiers sit close to
@@ -459,9 +536,16 @@ bytes, and the headroom under the same 7,000, 34,500 and 37,500 ceilings is
 951, 6,242 and 5,986 bytes. The ceiling is a budget and not a ratchet: it
 says what a tier may carry, and a round that gives bytes back does not lower
 what the tier is allowed to carry later. A ceiling re-derived from the
-smaller files would be the change detector this file warns against — it could
-tell you that a file grew, but not that it is too large for its purpose — so
+smaller files would be the change detector this file warns against - it could
+tell you that a file grew, but not that it is too large for its purpose - so
 the budget stays where it was and the table carries the new sizes.
+
+The tiers grew a little in the config round, and what they carry is a rule
+rather than restatement: the deferral rule (a rarely used tool is deferred,
+not absent, and `load_tools` is how a turn names it) now sits in the
+overlay's budget section and in the Skill's section 10. The files weigh
+6,049, 28,544 and 31,685 bytes, and the headroom under the same 7,000,
+34,500 and 37,500 ceilings is 951, 5,956 and 5,815 bytes.
 
 The structure of the tiers was asserted the same way, by a suite that is no
 longer in the tree. What it checked is worth keeping in the reader's head:
@@ -710,8 +794,8 @@ the next 500 bytes, on the same rule the three tiers use. The nine Skills
 weigh 84,652 bytes together, and they are not always-on: a lane loads three of
 them, the core, the role, and the language in play.
 
-The pointer in the process Skill's section 10 costs 825 bytes. The Skill is
-now 31,514 bytes: under the 36,000-byte target it was held above, and under
+The pointer in the process Skill's section 10 costs 996 bytes. The Skill is
+now 31,685 bytes: under the 36,000-byte target it was held above, and under
 the 37,500-byte ceiling the tier table records. The compression pass brought
 the Skill back under that target, and the pointer is paid for out of the
 space the pass gave back.
@@ -1275,9 +1359,10 @@ can verify another machine's `~/.local/bin`.
 
 The `[hooks]` block that referenced two of those CLIs is gone too. Nothing now
 gates a remote push or a commit on an `ambient/*` branch, and the
-`~/.jcode/audit.log` trail those hooks maintained has been deleted. The
-config still records the removal in a comment rather than dropping it
-silently; in `config/config.toml` it is a comment, not a live setting.
+`~/.jcode/audit.log` trail those hooks maintained has been deleted with the
+script that wrote it: jcode v1.8.0 has no such path of its own, and the
+config now carries jcode's own hook surface as a table with every hook left
+unset.
 
 Hooks are not a jcode v1.8.0 feature this repo is avoiding — they are live
 and one of them can veto a tool call. What is gone is this repo's own hook

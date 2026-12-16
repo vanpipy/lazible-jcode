@@ -554,7 +554,10 @@ is not per-call**: `agents.swarm_effort` pins it, and unset is `low`. The
 `plan_status`, `list`, `summary`, `await_members`, `stop`, `resume`, `retry`,
 `list_models` and `list_swarms`. Jcode v1.8.0 has no shared board: the `todo`
 list is the requirement of record, `bg` is the job list and `schedule` holds
-the follow-ups. See `prompt-overlay.md` `### 12.1 Mission and Ownership`.
+the follow-ups. A rarely used tool arrives deferred on a provider with native
+deferred loading, and `load_tools` is how a turn names the ones it needs. See
+`prompt-overlay.md` `### 12.1 Mission and Ownership` and `#### 2.2.2
+Tool-Call Budgets`.
 
 ## 11. Coordinator Practice
 

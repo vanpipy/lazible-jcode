@@ -1,15 +1,19 @@
 # lazible-jcode : jcode configuration (single source of truth)
 #
-# This file IS the config that runs. It is a verbatim snapshot of the live
-# ~/.jcode/config.toml, kept in git so the setup is reproducible.
-# `./scripts/install` copies it to ~/.jcode/config.toml (it never merges an
-# overlay, so there is nothing to keep in sync besides this file).
+# This file IS the config that runs: it is the source, and `./scripts/install`
+# copies it to the jcode home as `config.toml` (it never merges an overlay, so
+# there is nothing to keep in sync besides this file). The jcode home is
+# `JCODE_HOME` when that is set and `~/.jcode` otherwise, which is the rule
+# jcode resolves its own home by.
 #
 # Secrets are never committed. Values that must hold a real secret stay empty
 # here and are injected at runtime by jcode's own env overrides
-# (JCODE_NTFY_TOPIC, JCODE_BING_API_KEY, ...). This repo configures no hooks,
-# so there is no tool-call audit trail: hooks are live in v1.8.0, this config
-# does not use them.
+# (JCODE_NTFY_TOPIC, JCODE_BING_API_KEY, ...).
+#
+# A named provider goes under `[providers.<name>]` in this file: `type`,
+# `base_url`, `api_key_env` and the rest of the provider shape. The table is
+# left out on purpose: jcode writes no empty map, and a bare header is how a
+# duplicate section starts.
 
 [keybindings]
 scroll_up = "ctrl+shift+k"
@@ -42,6 +46,8 @@ swarm_panel_focus = "alt+n"
 new_terminal = "alt+shift+;"
 open_resume = "alt+r"
 session_picker_enter = "current-terminal"
+# The pump's switch, as a key: the same as `/poke off`.
+auto_poke_toggle = "ctrl+p"
 
 [dictation]
 command = ""
@@ -84,8 +90,6 @@ external_sessions = true
 chat = true
 side_panel = true
 
-[display.colors]
-
 [features]
 check_updates = true
 memory = true
@@ -101,6 +105,13 @@ mermaid = true
 # goal's cannot_complete), so a requirement that cannot be evidenced ends as a
 # report rather than as another search. `/poke off` is the user's switch.
 auto_poke = true
+# The other automatic continuations stay off. They are gated by
+# todo_gate_digest: a confidence-spike, ownership, long-session and aggregate
+# weak-point review that would re-enter the model on its own. With it off, the
+# incomplete-todo pump above is the only host continuation in play.
+# todo_gate_diagnostics only displays which disabled gates would have fired.
+todo_gate_digest = false
+todo_gate_diagnostics = false
 message_timestamps = true
 persist_memory_injections = false
 kv_cache_miss_notices = true
@@ -114,10 +125,27 @@ bing_market = "en-US"
 searxng_url_env = "JCODE_SEARXNG_URL"
 
 [tools]
+# Jev browser handoff: off, so the browser tools stay direct.
+browser_handoff = false
+# A tool call that runs longer than this hands off to `bg`. 0 disables it.
+auto_background_timeout_ms = 3000
 profile = ""
 enabled = []
 disabled = []
 disable_base_tools = false
+# How MCP server tools reach the model. "auto" never changes the cached tool
+# list when a server connects or registers late, so the provider's prompt
+# cache survives: a provider with native deferred loading gets the MCP tools
+# as deferred definitions, every other provider gets the fixed `mcp`
+# search/call surface. "on-demand" always uses that surface.
+mcp_tools = "auto"
+# Ignored by v1.8.0: it used to switch the exposure mode mid-session and
+# broke the cache. Pinned so this file matches jcode's own.
+mcp_tools_token_threshold = 8000
+# The `codemode` tool: model-written JavaScript in an embedded QuickJS
+# sandbox, calling any other tool with `await tools.<name>(args)`, MCP
+# tools included.
+codemode = true
 
 [acp]
 profile = "standard"
@@ -140,9 +168,21 @@ stream_idle_timeout_secs = 180
 max_retries = 8
 retry_backoff_cap_secs = 30
 
-[providers]
+[server]
+# Who runs the autonomous wake requests that ambient completion, a stalled
+# swarm member and a delivered message raise. "internal" starts or interrupts
+# the turn in the daemon; "external" only emits a wake_requested event and
+# never starts a turn.
+# Env override: JCODE_WAKE_MODE
+wake_mode = "internal"
 
 [agents]
+# A spawn's `model` is off by default, and no model may be named per call
+# until it is switched on and the model is an exact allow-list entry.
+swarm_model_selection = false
+swarm_model_allowlist = []
+# The root model's own effort, independent of the workers' effort.
+swarm_root_effort = "low"
 # inline is the v1.8.0 default spawn mode. A worker is an in-process,
 # headless agent that never spawns its own terminal window, and inline adds
 # a live gallery of each worker's streaming output in the coordinator's
@@ -160,16 +200,40 @@ memory_jev_threshold = 0.8
 # The live-worker cap in one swarm. 0 disables this configurable guard; the
 # absolute hard ceiling of 1,000 members still stands.
 swarm_max_concurrent_agents = 32
+# The stalled-worker watchdog. A worker with no tokens, tool events or task
+# heartbeats for this long is flagged as stalled in swarm status and its
+# coordinator is notified once. 0 disables it.
+swarm_stall_after_secs = 600
+# The nudge is a message to the stalled worker; it stays off.
+swarm_stall_nudge = false
 
 [terminal]
+# No external spawn hook: jcode opens the terminal itself. A wrapper that
+# owns placement (tmux, kitty, a herd runner) sets these, and owns focus with
+# them.
+# spawn_hook = "tmux new-window"
+# focus_hook = "~/bin/jcode-focus-router"
+# macOS only: which terminal the launch hotkey opens.
+# preferred = "ghostty"
 
-# [hooks] is live in v1.8.0 and this repo deliberately does not use it. The
-# old jcode-tool-policy (pre_tool) and jcode-audit-log (post_tool) scripts
-# are deleted from ~/.local/bin, so nothing gates remote pushes and commits
-# on ambient/* branches and no tool call is appended to ~/.jcode/audit.log.
-# The hook surface itself is not gone: a pre_tool hook runs before every
-# tool call and can veto it (exit code 2 blocks the call). See
-# docs/HOOKS.md.
+[hooks]
+# No hook is configured here. v1.8.0 has eight hook commands, and each is an
+# external program jcode runs:
+#   pre_tool_transform  rewrite the tool input before the call
+#   turn_start, turn_end, session_start, session_end  lifecycle events
+#   pre_tool   gate a tool call (exit 2 blocks it; stderr reaches the model)
+#   post_tool, post_tool_feedback  observe the call, feed output back
+# The command is parsed shell-style but executed directly, with JCODE_HOOK_*
+# env vars describing the event, and JCODE_HOOKS_DISABLED=1 so a hook that
+# calls jcode does not recurse. The lifecycle hooks and post_tool are
+# observers: detached, fire-and-forget, their failures logged and never
+# affecting the agent. pre_tool and post_tool_feedback wait for the process,
+# with a timeout.
+# Env overrides: JCODE_HOOK_TURN_START, JCODE_HOOK_TURN_END,
+# JCODE_HOOK_SESSION_START, JCODE_HOOK_SESSION_END, JCODE_HOOK_PRE_TOOL,
+# JCODE_HOOK_POST_TOOL, JCODE_HOOK_POST_TOOL_FEEDBACK.
+# turn_start = "~/bin/jcode-turn-start"
+# pre_tool = "~/bin/jcode-gate"
 
 [ambient]
 enabled = true
@@ -271,3 +335,8 @@ chord = "cmd+'"
 dir = "$HOME"
 label = "home"
 self_dev = false
+
+[selfdev]
+# The maintainer-only self-dev workflow (prerelease publishing, Discord UI
+# diffs, release notes) stays off.
+maintainer = false

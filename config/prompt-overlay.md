@@ -72,6 +72,10 @@ lane, and writing the todo list, do not consume the read budget. The
 coordination surfaces are `swarm`, `todo`, `bg`, `memory`, and `schedule`; a
 delegated lane's own calls count against that lane's budget, not the
 coordinator's.
+A tool that arrives deferred still counts when it is called: on a provider
+with native deferred loading, `memory`, `schedule` and the other rarely used
+tools are deferred, `load_tools` names the ones the turn needs, and a tool
+the registry does not list is deferred rather than absent.
 #### 2.2.3 The End Event Binds the Next Action
 In a corpus of 334 sessions, sufficiency declarations were followed by a tool
 call, 78% in root lanes; one ran 774 tool calls *after* its last file write.
