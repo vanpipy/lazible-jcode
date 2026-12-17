@@ -58,7 +58,8 @@ jcode loads its own global MCP config from `<jcode home>/mcp.json`
 as the source: `scripts/install` copies it to the jcode home (`JCODE_HOME`
 when that is set, `~/.jcode` otherwise), so the file in the repository is the
 file that runs. Every key in it exists in the jcode v1.8.0 schema, and the
-repository's own check says so: `NO UNKNOWN KEYS` (see
+round that wrote it checked that against the jcode tree: NO UNKNOWN
+KEYS (see
 [Verification](#verification)).
 
 The rule the file follows: **pin what this repository's docs and prompts
@@ -68,7 +69,7 @@ empty string is not a way of saying "unset". jcode's own default file
 (`crates/jcode-base/src/config/default_file.rs`) is the model: every key
 written there carries the reason it is written.
 
-The keys this round added:
+The keys the config round added:
 
 | key | value | why it is pinned |
 | --- | --- | --- |
@@ -87,6 +88,75 @@ The keys this round added:
 | `agents.swarm_stall_nudge` | `false` | the nudge stays off |
 | `server.wake_mode` | `"internal"` | the daemon runs the wake for ambient, await and stall |
 | `selfdev.maintainer` | `false` | the maintainer workflow stays off |
+
+A second pass at the file asked a harder question than the schema: **does
+each pinned key do what its comment says it does?** A key that parses is not
+a key that works, and a key the running mode never reads is a lie in this
+file's own style. So the rule gained a clause — a pinned key must do what its
+comment says, and a key the running mode never reads is not pinned — and
+seven of the pins failed it. What the behaviour round changed:
+
+- **`[compaction]`** — `mode = "reactive"` reads exactly two keys,
+  `reactive_threshold` and `reactive_threshold_tokens`
+  (`crates/jcode-base/src/compaction.rs:947-971`); the proactive and the
+  semantic mode own the rest of the section (`:589-630`, `:636-722`). The
+  block pinned nine keys the reactive mode never reads, and neither of the
+  two it does. The nine are gone — four of them carrying the f32 rendering
+  noise of a paste (`ewma_alpha = 0.30000001192092896`) — and the two it does
+  are pinned at jcode's own values
+  (`crates/jcode-base/src/config/default_file.rs:504-518`). The percentage
+  threshold is the arm that fires under the provider pinned here: the
+  minimax window is 204,800 tokens
+  (`crates/jcode-provider-core/src/models.rs:432-433`), and the token
+  threshold sits above it.
+- **`[launch_hotkeys]`** — a non-empty `entries` list replaces jcode's
+  built-in chords (`crates/jcode-setup-hints/src/launch_hotkeys.rs:165-210`);
+  the built-in list is Cmd+; → `$HOME`, Cmd+' → `$LAST_DIR` and Cmd+Shift+' →
+  `$LAST_REPO` (`:138-158`), and Windows adds Win+Shift+F23 → `$HOME`
+  (`crates/jcode-setup-hints/src/windows_setup.rs:117-126`). The two pinned
+  entries dropped the last two chords and the Windows one, and the first
+  entry named a directory that does not exist on this host — `resolve_target_dir`
+  (`:212-230`) falls back to `$HOME` for a target that is missing, so the
+  chord opened the home directory under the repository's name. The entries
+  are gone and the built-in chords stand.
+- **`safety.ntfy_topic`** — it is an `Option<String>`
+  (`crates/jcode-config-types/src/lib.rs:1391`), so `""` was `Some("")`, not
+  unset, and jcode would have posted to `https://ntfy.sh/` with no topic
+  (`crates/jcode-app-core/src/notifications.rs:214-216`). It is unset now, and
+  the topic comes from `JCODE_NTFY_TOPIC` at runtime
+  (`crates/jcode-base/src/config/env_overrides.rs:715-716`).
+- **`ambient.allow_api_keys`** — v1.8.0 parses it and nothing reads it: the
+  ambient runner has no key or OAuth branch, and the crate tree mentions the
+  field only in the field, the default and the default file. It is commented
+  out with that reason.
+- **`notifications.turn_complete_sound`** — "Ignored on non-macOS platforms"
+  (`crates/jcode-config-types/src/lib.rs:1368-1371`), so it does nothing on a
+  Windows host. It is commented out with that reason.
+- **`tools.profile` and `acp.tool_profile`** — the legacy spellings mean the
+  full tool set, as the empty string does
+  (`crates/jcode-base/src/config_tests.rs:646-663`); both now read `"full"`,
+  the spelling jcode's own file writes
+  (`crates/jcode-base/src/config/default_file.rs:475`, `:520-528`).
+- **`websearch.prefer_native`** — it replaces the local tool with the
+  provider's own server-side search, but only on an Anthropic first-party API
+  or an OpenAI Responses route
+  (`crates/jcode-provider-anthropic-runtime/src/native_web_search.rs:82`,
+  `crates/jcode-provider-openai-runtime/src/native_web_search.rs:66`). It is
+  written down now, with the note that the provider pinned here is not one of
+  them, so the local engine runs.
+
+The `[provider]` block keeps every key it had and now says what each one
+reaches. Two of them reach a request only on an OpenAI route:
+`openai_reasoning_effort` and `openai_service_tier`
+(`crates/jcode-provider-openai-runtime/src/lib.rs:985-1039`, and the effort
+only for the zai profile on the compatible route,
+`crates/jcode-provider-openrouter-runtime/src/lib.rs:864-870`) — under the
+pinned provider both are parsed and ignored. `default_model` is kept only
+when an available route matches it **exactly**
+(`crates/jcode-base/src/auth/lifecycle.rs:225-258`); the static minimax
+catalog lists `MiniMax-M2.7` down to `MiniMax-M2` and no `MiniMax-M3`
+(`crates/jcode-base/src/provider_catalog.rs:608-620`), so the pinned id is the
+one that runs only while the live catalog still offers it.
 
 Two tables were **removed**, and the reason is jcode's own: an empty map is
 not written, because a bare `[display.colors]` header invites a second one
@@ -342,9 +412,15 @@ The ambient channel is ntfy under `[safety]`
 (`crates/jcode-config-types/src/lib.rs:1391-1393`;
 `crates/jcode-app-core/src/notifications.rs:213-221`); the interactive-TUI
 channel is the separate `[notifications]` section
-(`crates/jcode-config-types/src/lib.rs:1347-1384`). The ntfy topic is empty
-by default (`crates/jcode-base/src/config/default_file.rs:942-944`), so ntfy
-pushes go nowhere until one is set.
+(`crates/jcode-config-types/src/lib.rs:1347-1384`). The ntfy topic is unset
+in jcode's own default file
+(`crates/jcode-base/src/config/default_file.rs:942-944`) and unset in this
+repository's config, because an empty string is `Some("")`, not unset, and
+jcode would then post to `https://ntfy.sh/` with no topic
+(`crates/jcode-app-core/src/notifications.rs:214-216`). The topic comes from
+`JCODE_NTFY_TOPIC` at runtime
+(`crates/jcode-base/src/config/env_overrides.rs:715-716`), so ntfy pushes go
+nowhere until one is set.
 
 ### The review surfaces
 
@@ -531,7 +607,7 @@ overlay, 960 in the Skill — so the ceilings held while the policy grew.
 
 The three ceilings were not re-measured a fourth time, for the compression
 round, and that is the point of that round too: it took restatement out of the
-tiers without moving a rule. The files now weigh 6,049, 28,258 and 31,514
+tiers without moving a rule. The files weighed 6,049, 28,258 and 31,514
 bytes, and the headroom under the same 7,000, 34,500 and 37,500 ceilings is
 951, 6,242 and 5,986 bytes. The ceiling is a budget and not a ratchet: it
 says what a tier may carry, and a round that gives bytes back does not lower
@@ -1413,6 +1489,14 @@ v1.8.0 removed looks live and does nothing. The check reads the shipped
 removed, naming the file and the key. It reads the shipped file rather than
 the live one, because a live config that has drifted away from it is already
 reported by the comparison above.
+
+Two claims this README makes about the config were checked by the rounds that
+wrote it, with tooling that is not part of this repository: that every key in
+the file resolves to a field of the jcode v1.8.0 config types, and that the
+three tiers still carry the 126 protected strings from the file history at
+`39ce723`. The installer can run neither, because it holds no copy of
+jcode's config types and no copy of the contract; it runs the seven checks
+above, and those are the ones it can keep true.
 
 A dry run that reports success is a promise the real install keeps. Preflight
 checks the same things in both modes, and a refusal carries the same message

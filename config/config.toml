@@ -123,13 +123,23 @@ fallback_engines = ["bing"]
 bing_api_key_env = "JCODE_BING_API_KEY"
 bing_market = "en-US"
 searxng_url_env = "JCODE_SEARXNG_URL"
+# The provider's own server-side search replaces the local websearch tool
+# where the route supports it: an Anthropic first-party API or an OpenAI
+# Responses route (crates/jcode-provider-anthropic-runtime/src/native_web_search.rs:82,
+# crates/jcode-provider-openai-runtime/src/native_web_search.rs:66). The
+# provider below is minimax, so the local engine above is the one that runs.
+# Anthropic bills native searches on the API key, about $10 per 1,000.
+prefer_native = true
 
 [tools]
 # Jev browser handoff: off, so the browser tools stay direct.
 browser_handoff = false
 # A tool call that runs longer than this hands off to `bg`. 0 disables it.
 auto_background_timeout_ms = 3000
-profile = ""
+# The tool profile: "full" (every tool), "minimal"/"lite" (the core coding
+# set) or "none" (no tools). "acp" is the legacy name for "full"
+# (crates/jcode-base/src/config_tests.rs:646-663).
+profile = "full"
 enabled = []
 disabled = []
 disable_base_tools = false
@@ -148,23 +158,50 @@ mcp_tools_token_threshold = 8000
 codemode = true
 
 [acp]
+# The ACP client profile, and the tool profile an ACP client gets. "full" is
+# the default (crates/jcode-base/src/config_tests.rs:677-682); "acp" is the
+# legacy name for the same tool set.
 profile = "standard"
-tool_profile = "acp"
+tool_profile = "full"
 
 [auth]
 trusted_external_sources = []
 
 [provider]
+# The default model must match a model id in the provider's catalog exactly:
+# a configured default the live catalog does not offer is replaced by the
+# catalog's own first pick after login
+# (crates/jcode-base/src/auth/lifecycle.rs:225-258). jcode's static minimax
+# catalog lists MiniMax-M2.7 down to MiniMax-M2
+# (crates/jcode-base/src/provider_catalog.rs:608-620), and the live catalog
+# comes from the authenticated /models endpoint.
 default_model = "MiniMax-M3"
 default_provider = "minimax"
+# The reasoning effort and the service tier reach a request only on an OpenAI
+# route: the tier is gated in the first-party OpenAI runtime
+# (crates/jcode-provider-openai-runtime/src/lib.rs:985-1039), and the effort is
+# honoured on the OpenAI-compatible route only for the zai profile
+# (crates/jcode-provider-openrouter-runtime/src/lib.rs:864-870). Under the
+# provider above they are parsed and ignored.
 openai_reasoning_effort = "low"
 openai_service_tier = "priority"
+# The native compaction keys are the OpenAI Responses compaction; on another
+# provider they are parsed and ignored.
 openai_native_compaction_mode = "auto"
 openai_native_compaction_threshold_tokens = 200000
+# Keep the provider's own reasoning items in the next turn's context where the
+# route supports it (OpenRouter, Anthropic, OpenAI).
 preserve_reasoning_context = true
+# A failed request is retried on another account of the same provider first,
+# and the switch to another provider waits three seconds so it can be
+# cancelled.
 cross_provider_failover = "countdown"
 same_provider_account_failover = true
+# Seconds to wait for streaming data before the request counts as stalled.
+# The high effort levels scale this up.
 stream_idle_timeout_secs = 180
+# Attempts for a transient failure, and the ceiling on the backoff between
+# them.
 max_retries = 8
 retry_backoff_cap_secs = 30
 
@@ -237,7 +274,10 @@ swarm_stall_nudge = false
 
 [ambient]
 enabled = true
-allow_api_keys = true
+# v1.8.0 parses allow_api_keys but nothing reads it: the ambient runner has no
+# key or OAuth branch, and the crate tree mentions the field only in the
+# field, the default and the default file. It is left unset on purpose.
+# allow_api_keys = true
 min_interval_minutes = 5
 max_interval_minutes = 30
 pause_on_active_session = true
@@ -263,15 +303,22 @@ discord_reply_enabled = false
 jade_relay_enabled = false
 jade_relay_reply_enabled = false
 jade_relay_launch_enabled = false
-# Empty on purpose. The real topic comes from JCODE_NTFY_TOPIC at runtime.
-ntfy_topic = ""
+# The topic is unset, not empty: an empty string is Some(""), and jcode would
+# then post to "https://ntfy.sh/" with no topic
+# (crates/jcode-app-core/src/notifications.rs:214-216). The real topic comes
+# from JCODE_NTFY_TOPIC at runtime
+# (crates/jcode-base/src/config/env_overrides.rs:715-716).
+# ntfy_topic = "my-topic"
 
 [notifications]
 turn_complete = true
 turn_complete_min_secs = 120
 turn_complete_todo_min_secs = 30
 turn_complete_only_when_unfocused = true
-turn_complete_sound = "Glass"
+# The sound is macOS only ("Ignored on non-macOS platforms",
+# crates/jcode-config-types/src/lib.rs:1368-1371), so it is left unset here;
+# the default is "Glass", and an empty string would disable it.
+# turn_complete_sound = "Glass"
 
 [gateway]
 enabled = false
@@ -279,16 +326,21 @@ port = 7643
 bind_addr = "0.0.0.0"
 
 [compaction]
+# "reactive" compacts when the context crosses a threshold. In this mode jcode
+# reads exactly the two thresholds below
+# (crates/jcode-base/src/compaction.rs:947-971); the rest of the section
+# belongs to the proactive and the semantic mode, except max_context_tokens,
+# an operator cap on the context budget, which is left unset (0).
 mode = "reactive"
-lookahead_turns = 15
-ewma_alpha = 0.30000001192092896
-proactive_floor = 0.4000000059604645
-min_samples = 3
-stall_window = 5
-min_turns_between_compactions = 10
-topic_shift_threshold = 0.44999998807907104
-relevance_keep_threshold = 0.6499999761581421
-goal_window_turns = 5
+# Compact at 80% of the context budget. A per-provider override lives under
+# [compaction.providers.<name>]
+# (crates/jcode-config-types/src/lib.rs:396-408).
+reactive_threshold = 0.80
+# Compact at this many tokens. The default 400,000 is above the minimax
+# window of 204,800 (crates/jcode-provider-core/src/models.rs:432-433), so
+# under the provider pinned above the percentage threshold is the arm that
+# fires.
+reactive_threshold_tokens = 400000
 
 [power]
 prevent_sleep_while_streaming = true
@@ -321,20 +373,22 @@ enabled = true
 enabled = true
 
 [launch_hotkeys]
+# No chord is pinned here, so jcode's built-in layout applies: Cmd+; opens the
+# home directory, Cmd+' the last project, Cmd+Shift+' the last repository
+# (crates/jcode-setup-hints/src/launch_hotkeys.rs:138-158). On Windows jcode
+# adds Win+Shift+F23 for the home directory
+# (crates/jcode-setup-hints/src/windows_setup.rs:117-126), and it adds that
+# chord only when no entry is pinned here. The sentinels are resolved at
+# launch, and a directory that does not exist falls back to $HOME
+# (crates/jcode-setup-hints/src/launch_hotkeys.rs:212-230), which is why a
+# pinned directory that has moved opens the home directory under its label.
 enabled = true
+# jcode's one-time bake writes a chord-to-directory layout into this section
+# from the session history
+# (crates/jcode-base/src/config/config_file.rs:331-356). The installer copies
+# this file over the jcode home, so the bake is marked as done and the
+# built-in chords stand.
 imported = true
-
-[[launch_hotkeys.entries]]
-chord = "cmd+;"
-dir = "~/Project/lazible-jcode"
-label = "lazible-jcode"
-self_dev = false
-
-[[launch_hotkeys.entries]]
-chord = "cmd+'"
-dir = "$HOME"
-label = "home"
-self_dev = false
 
 [selfdev]
 # The maintainer-only self-dev workflow (prerelease publishing, Discord UI
